@@ -383,7 +383,22 @@
       } else {
         op = ref.set({ v: payloadStr, _ts: Date.now() });
       }
+      // Vigía: una operación que nunca responde (Firestore caído) dejaba inFlight[k] pegado para
+      // siempre y TODAS las subidas siguientes de esa clave esperando detrás. A los 30 s se suelta
+      // y se cuenta como error (queda pendiente y protegida, igual que cualquier fallo).
+      var resuelta = false;
+      var vigia = setTimeout(function () {
+        if (resuelta) return;
+        resuelta = true; inFlight[k] = false;
+        syncErrors[k] = { code: 'timeout', at: Date.now() };
+        if (attempt < 5) setTimeout(function () { if (pendingPush[k] === snapshot) intentarPush(k, v, attempt + 1); }, 2000);
+      }, 30000);
       op.then(function () {
+        clearTimeout(vigia);
+        // Llegó tarde (el vigía ya la dio por fallida y hay un reintento en camino): solo se anota
+        // el éxito; inFlight lo maneja el reintento, que vuelve a subir lo mismo sin daño.
+        if (resuelta) { lastSyncOk = Date.now(); delete syncErrors[k]; return; }
+        resuelta = true;
         inFlight[k] = false;
         // Confirmado en la nube: si no hubo otro cambio local entretanto, deja de protegerla.
         if (pendingPush[k] === snapshot) { delete pendingPush[k]; setDirty(k, false); }
@@ -397,6 +412,9 @@
         }
         lastSyncOk = Date.now(); delete syncErrors[k];
       }).catch(function (e) {
+        clearTimeout(vigia);
+        if (resuelta) return; // el vigía ya lo dio por fallido y programó el reintento
+        resuelta = true;
         inFlight[k] = false;
         noop(e);
         var code = (e && e.code) || 'unknown';
@@ -635,7 +653,12 @@
       // panel abierto en varias pestañas; si el navegador no lo soporta, se sigue sin caché (la
       // app funciona igual, solo pierde el arranque offline) — nunca debe romper el arranque.
       try {
-        db.enablePersistence({ synchronizeTabs: true }).catch(function (e) { noop(e); });
+        // SIN synchronizeTabs (10-dic-2026): ese modo coordina las pestañas escribiendo en
+        // localStorage, y con localStorage lleno (iPhone, y Chrome a 10/10 MB) esas escrituras
+        // fallan y Firestore muere con "INTERNAL ASSERTION FAILED: Unexpected state": deja de subir
+        // y de recibir en silencio — las citas del celular no llegaban a la nube. En modo una sola
+        // pestaña la coordinación es en memoria; una 2ª pestaña cae a caché en memoria (funciona).
+        db.enablePersistence().catch(function (e) { noop(e); });
       } catch (e) { noop(e); }
       try { storage = fb.storage(); } catch (e) { noop(e); }
       try { auth.setPersistence(fb.auth.Auth.Persistence.LOCAL); } catch (e) {}
@@ -966,6 +989,22 @@
   // "true" con wifi conectado aunque no haya internet de verdad. Por eso se reintenta también:
   //   · al volver a primer plano (el caso real: guardas en el gimnasio y abres la app al salir),
   //   · cada 60 s mientras quede algo sin subir — barato, porque solo corre si hay pendientes.
+  // Si Firestore muere igual (error interno del SDK), ya no sube ni baja nada hasta recargar. Antes
+  // eso pasaba en silencio; ahora se avisa una vez para que se recargue la página.
+  if (typeof window !== 'undefined') {
+    var _rotoAvisado = false;
+    var _alRomperse = function (msg) {
+      if (_rotoAvisado || String(msg || '').indexOf('INTERNAL ASSERTION FAILED') < 0) return;
+      _rotoAvisado = true; state.firestoreRoto = true;
+      try { console.error('[JCM] Firestore se detuvo: ' + msg); } catch (e) {}
+      try {
+        var t = 'Se perdió la conexión con la nube. Recarga la página para seguir sincronizando (lo que guardaste sigue en este equipo).';
+        if (window.jcmToast) window.jcmToast(t, 'error'); else if (window.alert) window.alert(t);
+      } catch (e) {}
+    };
+    window.addEventListener('error', function (ev) { _alRomperse((ev && (ev.message || (ev.error && ev.error.message))) || ''); });
+    window.addEventListener('unhandledrejection', function (ev) { _alRomperse((ev && ev.reason && (ev.reason.message || ev.reason)) || ''); });
+  }
   if (typeof window !== 'undefined') {
     var reintentar = function () { try { if (state.clinicId && Object.keys(dirtyAll()).length) flushDirty(); } catch (e) {} };
     window.addEventListener('online', reintentar);
