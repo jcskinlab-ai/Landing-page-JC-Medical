@@ -106,12 +106,12 @@
   // fallando en silencio. El síntoma era el peor posible: agendar en el computador funcionaba y
   // en el teléfono no aparecía nada, sin un solo aviso. Aquí se libera y se reintenta igual que
   // en DB.set; si aun así no cabe, se avisa una vez en vez de perderlo callando.
-  function setLocalSeguro(fullKey, texto) {
+  function setLocalSeguro(fullKey, texto, prioridad) {
     // jcmStoreSet (jcm_shared) es quien sabe liberar espacio, reintentar y, si el navegador no
     // deja escribir nada, quedarse con el dato en memoria para que la sesión siga funcionando.
     try {
       if (typeof window.jcmStoreSet === 'function') {
-        var r = window.jcmStoreSet(fullKey, texto);
+        var r = window.jcmStoreSet(fullKey, texto, prioridad);
         if (r === 'memoria') { try { window.jcmAvisoMemoria && window.jcmAvisoMemoria(); } catch (_) {} }
         return r === 'disco' || r === 'memoria';
       }
@@ -137,7 +137,9 @@
   // liveKv) NO la sobrescribe — ni siquiera tras recargar la página — para no perder
   // datos guardados localmente (p. ej. un consentimiento recién firmado).
   function dirtyAll() { try { return JSON.parse(getLocalSeguro(nsKey('__dirty__')) || '{}') || {}; } catch (e) { return {}; } }
-  function dirtySave(m) { try { setLocalSeguro(nsKey("__dirty__"), JSON.stringify(m)); } catch (e) {} }
+  // Prioridad en disco: si el registro de pendientes quedara solo en memoria y iOS cerrara Safari,
+  // al reabrir nadie sabría que había algo sin subir y pullAll lo pisaría con la versión de la nube.
+  function dirtySave(m) { try { setLocalSeguro(nsKey("__dirty__"), JSON.stringify(m), true); } catch (e) {} }
   function setDirty(k, on) { var m = dirtyAll(); if (on) { if (!m[k]) { m[k] = Date.now(); dirtySave(m); } } else if (m[k]) { delete m[k]; dirtySave(m); } }
   function isDirty(k) { return dirtyAll()[k] != null; }
   // Reintenta subir todas las claves pendientes (al iniciar sesión, al reconectar, etc.).
@@ -156,8 +158,45 @@
     });
   }
 
+  // ¿Puede jcm_shared soltar del DISCO esta clave sin perder nada? Sí, solo si es una sección de
+  // esta clínica que se sincroniza, sin cambios pendientes de subir: su copia buena está en la nube
+  // y vuelve a bajar al abrir. Nunca los registros internos (__dirty__, __base_), ni lo local-only.
+  function evictable(fullKey) {
+    if (!state.clinicId || typeof fullKey !== 'string') return false;
+    var pre = 'jcm_' + state.clinicId + '_';
+    if (fullKey.indexOf(pre) !== 0) return false;
+    var k = fullKey.slice(pre.length);
+    if (!k || k.indexOf('__') === 0 || NO_SYNC[k]) return false;
+    if (pendingPush[k] != null || inFlight[k] || isDirty(k)) return false;
+    return true;
+  }
+  if (typeof window !== 'undefined') window.jcmEvictable = evictable;
+
+  // La referencia de fusión (__base_<k>) solo vale si describe la MISMA versión que hay en disco.
+  // Con el teléfono lleno no era así: la referencia (chica) sí cabía y se actualizaba, pero la agenda
+  // (grande) no, y en disco quedaba la vieja. Al reabrir, una cita agregada sobre esa agenda vieja se
+  // fusionaba contra una referencia nueva, y las citas que faltaban en la vieja se leían como "las
+  // borré yo" → se borraban de la nube. Al entrar se comprueba la huella; si no calza (o es del
+  // formato antiguo, sin huella), se descarta y la fusión queda en "unir sin borrar", que es segura.
+  function validarBases() {
+    Object.keys(MERGE_BY_ID).forEach(function (k) {
+      try {
+        var raw = getLocalSeguro(nsKey(baseKey(k)));
+        if (raw == null) return;
+        if (isDirty(k)) return; // cambios sin subir: lo local se adelantó a propósito, la base vale
+        var b = null; try { b = JSON.parse(raw); } catch (e) {}
+        var local = getLocalSeguro(nsKey(k));
+        if (!b || Array.isArray(b) || local == null || b.fp !== huella(local)) {
+          if (window.jcmStoreRemove) window.jcmStoreRemove(nsKey(baseKey(k)));
+          else localStorage.removeItem(nsKey(baseKey(k)));
+        }
+      } catch (e) { noop(e); }
+    });
+  }
+
   function bindDB() {
     if (!window.DB || state.bound || !state.clinicId) return;
+    validarBases();
     origK = window.DB._k.bind(window.DB);
     window.DB._k = nsKey;                 // todas las lecturas/escrituras quedan namespaced
     var origSet = window.DB.set.bind(window.DB);
@@ -212,10 +251,29 @@
   // distinguir "esto lo agregó el otro equipo" de "esto lo borré yo" — sin esa referencia, una
   // unión ciega resucitaría lo borrado. Se guardan solo los ids (no los objetos): pesa poco.
   function baseKey(k) { return '__base_' + k; }
-  function baseIds(k) { try { var r = getLocalSeguro(nsKey(baseKey(k))); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+  // Huella barata (FNV-1a + largo) de la versión de la lista a la que corresponde la referencia.
+  function huella(str) {
+    str = String(str); var h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(36) + '.' + str.length;
+  }
+  function baseIds(k) {
+    try {
+      var r = getLocalSeguro(nsKey(baseKey(k)));
+      if (!r) return null;
+      var b = JSON.parse(r);
+      if (Array.isArray(b)) return b;                       // formato antiguo (ya validado al entrar)
+      return b && Array.isArray(b.ids) ? b.ids : null;
+    } catch (e) { return null; }
+  }
   function baseSave(k, arr) {
     if (!MERGE_BY_ID[k] || !Array.isArray(arr)) return;
-    try { setLocalSeguro(nsKey(baseKey(k)), JSON.stringify(arr.map(idOf).filter(function (x) { return x != null; }))); } catch (e) {}
+    try {
+      setLocalSeguro(nsKey(baseKey(k)), JSON.stringify({
+        ids: arr.map(idOf).filter(function (x) { return x != null; }),
+        fp: huella(JSON.stringify(arr))
+      }));
+    } catch (e) {}
   }
   function mergeById(local, remote, base) {
     if (!Array.isArray(local) || !Array.isArray(remote)) return Array.isArray(local) ? local : remote;
@@ -252,7 +310,23 @@
     pendingPush[k] = JSON.stringify(v == null ? null : v); // marca: hay cambio local sin confirmar
     setDirty(k, true); // persiste el "sin sincronizar" para que sobreviva a recargas
     clearTimeout(pushTimers[k]);
-    pushTimers[k] = setTimeout(function () { intentarPush(k, v, attempt); }, 600);
+    pushPend[k] = { v: v, attempt: attempt };
+    pushTimers[k] = setTimeout(function () { delete pushPend[k]; intentarPush(k, v, attempt); }, 600);
+  }
+  // Subidas esperando su pausa de 600 ms. Si el usuario minimiza Safari justo después de agendar,
+  // iOS congela la página y el temporizador no corre; si además la cierra, la cita no llega a la
+  // nube. Al pasar a segundo plano se suben YA.
+  var pushPend = {};
+  function subirYa() {
+    Object.keys(pushPend).forEach(function (k) {
+      var p = pushPend[k]; delete pushPend[k];
+      clearTimeout(pushTimers[k]);
+      try { intentarPush(k, p.v, p.attempt); } catch (e) { noop(e); }
+    });
+  }
+  if (typeof window !== 'undefined') {
+    document.addEventListener('visibilitychange', function () { if (document.hidden) subirYa(); });
+    window.addEventListener('pagehide', subirYa);
   }
 
   // Ejecuta la subida real de una clave. Si ya hay una subida de ESTA MISMA clave en curso
@@ -405,7 +479,7 @@
           // activa, Firestore emite el cambio local al instante): ya lo tenemos, no hay que
           // reaplicarlo. Igual que hacía la capa antigua de jcm_cloud.js.
           try { if (ch.doc.metadata && ch.doc.metadata.hasPendingWrites) return; } catch (e) {}
-          if (ch.type === 'removed') { localStorage.removeItem(nsKey(ch.doc.id)); changed = true; return; }
+          if (ch.type === 'removed') { if (window.jcmStoreRemove) window.jcmStoreRemove(nsKey(ch.doc.id)); else localStorage.removeItem(nsKey(ch.doc.id)); changed = true; return; }
           // Resto de la migración de consentimientos: no volver a bajarlo. Aquí el manifest ya está
           // en localStorage (lo dejó pullAll), así que la comprobación es fiable en una sola pasada.
           if (esConsentObsoleto(ch.doc.id)) { try { localStorage.removeItem(nsKey(ch.doc.id)); } catch (e) {} return; }

@@ -69,7 +69,17 @@ function jcmStoreGet(k) {
   if (Object.prototype.hasOwnProperty.call(_mem, k)) return _mem[k];
   try { return localStorage.getItem(k); } catch (e) { return null; }
 }
-function jcmStoreSet(k, texto) {
+// ¿Se puede soltar del DISCO esta clave sin perder nada? Solo lo sabe jcm_saas (window.jcmEvictable):
+// una sección que ya está en la nube y no tiene cambios sin subir. Sin nube, nada es prescindible.
+function _evictable(k) {
+  try { return typeof window !== 'undefined' && typeof window.jcmEvictable === 'function' && !!window.jcmEvictable(k); }
+  catch (e) { return false; }
+}
+// `prioridad` = lo escribe el usuario (una cita, una ficha) o es el registro de pendientes. Eso
+// TIENE que quedar en disco: si queda solo en memoria y iOS cierra Safari antes de subirlo, se
+// pierde. Para hacerle sitio se pasan a memoria copias que ya están respaldadas en la nube (la
+// sesión las sigue viendo; al reabrir vuelven a bajar). Lo que baja de la nube no tiene prioridad.
+function jcmStoreSet(k, texto, prioridad) {
   try {
     localStorage.setItem(k, texto);
     if (Object.prototype.hasOwnProperty.call(_mem, k)) delete _mem[k]; // ya está en disco
@@ -83,10 +93,40 @@ function jcmStoreSet(k, texto) {
         return 'disco';
       }
     } catch (e2) {}
+    if (prioridad && _hacerSitioPara(k, texto)) {
+      if (Object.prototype.hasOwnProperty.call(_mem, k)) delete _mem[k];
+      return 'disco';
+    }
     _mem[k] = texto;              // el dato NO se pierde: vive en memoria y sube a la nube igual
     _memActiva = true;
+    // La copia que queda en DISCO es ahora VIEJA. Dejarla era el bug de "al abrir veo citas
+    // antiguas": al reabrir la pestaña se mostraba esa versión, y una cita agregada encima de
+    // ella partía de una agenda desactualizada. Si está respaldada en la nube se suelta (además
+    // libera sitio); si no —sin subir, o sin nube— se conserva: es la única copia persistente.
+    if (_evictable(k)) { try { localStorage.removeItem(k); } catch (e3) {} }
     return 'memoria';
   }
+}
+// Pasa a memoria las claves más grandes respaldadas en la nube hasta que `k` quepa en disco.
+function _hacerSitioPara(k, texto) {
+  try {
+    var cands = [];
+    for (var i = 0; i < localStorage.length; i++) {
+      var c = localStorage.key(i);
+      if (c === k || !_evictable(c)) continue;
+      cands.push({ k: c, n: (localStorage.getItem(c) || '').length });
+    }
+    cands.sort(function (a, b) { return b.n - a.n; });
+    for (var j = 0; j < cands.length; j++) {
+      var v = localStorage.getItem(cands[j].k);
+      if (v == null) continue;
+      _mem[cands[j].k] = v;       // la sesión la sigue leyendo igual
+      _memActiva = true;
+      try { localStorage.removeItem(cands[j].k); } catch (e) {}
+      try { localStorage.setItem(k, texto); return true; } catch (e2) {}
+    }
+  } catch (e) {}
+  return false;
 }
 function jcmStoreRemove(k) {
   try { localStorage.removeItem(k); } catch (e) {}
@@ -226,7 +266,7 @@ const DB = {
     // jcmStoreSet ya libera espacio y reintenta; si aun así no cabe, deja el dato en memoria en
     // vez de tirarlo. Antes esto acababa en un alert y el dato perdido: con la clínica trabajando,
     // eso significaba no poder agendar una cita hasta vaciar el navegador a mano.
-    var r = jcmStoreSet(this._k(k), texto);
+    var r = jcmStoreSet(this._k(k), texto, true); // lo escribe el usuario: prioridad en disco
     if (r === 'disco') return v;
     if (r === 'memoria') {
       // El dato NO se ha perdido: está en memoria y jcm_saas lo sube a la nube igual. Lo que no
