@@ -4723,7 +4723,8 @@ function SaasGate() {
     window.mediqueOtp("verify", { code: otpCode.trim(), exp: otpInfo.exp, sig: otpInfo.sig }).then(function(r) {
       if (r && r.ok && r.device) {
         try {
-          localStorage.setItem(devKey(), r.device);
+          if (window.jcmStoreSet) window.jcmStoreSet(devKey(), r.device, true);
+          else localStorage.setItem(devKey(), r.device);
         } catch (e) {
         }
         proceed();
@@ -4750,7 +4751,7 @@ function SaasGate() {
       if (MFA_ON) {
         let dev = "";
         try {
-          dev = localStorage.getItem(devKey()) || "";
+          dev = (window.jcmStoreGet ? window.jcmStoreGet(devKey()) : localStorage.getItem(devKey())) || "";
         } catch (e) {
         }
         window.mediqueOtp("check", { device: dev }).then(function(r) {

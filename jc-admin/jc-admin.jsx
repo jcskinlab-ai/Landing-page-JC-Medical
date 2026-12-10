@@ -5771,7 +5771,12 @@ function SaasGate() {
     if (!otpInfo) return;
     setOtpErr("");
     window.mediqueOtp("verify", { code: otpCode.trim(), exp: otpInfo.exp, sig: otpInfo.sig }).then(function (r) {
-      if (r && r.ok && r.device) { try { localStorage.setItem(devKey(), r.device); } catch (e) {} proceed(); }
+      if (r && r.ok && r.device) {
+        // Con el navegador lleno, localStorage.setItem fallaba callado y el equipo nunca quedaba
+        // "de confianza": pedía el código en CADA entrada. jcmStoreSet con prioridad hace sitio.
+        try { if (window.jcmStoreSet) window.jcmStoreSet(devKey(), r.device, true); else localStorage.setItem(devKey(), r.device); } catch (e) {}
+        proceed();
+      }
       else setOtpErr((r && r.error) || "Código incorrecto.");
     });
   }
@@ -5789,7 +5794,7 @@ function SaasGate() {
       if (!a.ok) { setPhase("blocked"); return; }
       // 2FA: si está activa y este dispositivo no es de confianza, pedir código por email.
       if (MFA_ON) {
-        let dev = ""; try { dev = localStorage.getItem(devKey()) || ""; } catch (e) {}
+        let dev = ""; try { dev = (window.jcmStoreGet ? window.jcmStoreGet(devKey()) : localStorage.getItem(devKey())) || ""; } catch (e) {}
         // SEG · Antes CUALQUIER resultado no-ok caía en proceed(): bastaba con que la petición a
         // /api/otp fallara (o que el atacante la bloqueara desde devtools) para saltarse el 2FA.
         // Ahora se distinguen los dos casos:

@@ -670,7 +670,9 @@
   // carga colgada. Con esto se entra al instante con lo último conocido y, cuando vuelve la señal,
   // se confirma contra el servidor. Se borra al cerrar sesión, junto con los datos clínicos.
   function sessKey(uid) { return 'jcm_sess_' + uid; }
-  function sessSave(uid, info) { try { setLocalSeguro(sessKey(uid), JSON.stringify(info)); } catch (e) {} }
+  // Prioridad en disco: sin la sesión recordada, cada entrada esperaba a bajar TODA la clínica
+  // (~10 MB) antes de mostrar el panel. Con el navegador lleno no se guardaba nunca → login lento.
+  function sessSave(uid, info) { try { setLocalSeguro(sessKey(uid), JSON.stringify(info), true); } catch (e) {} }
   function sessLoad(uid) { try { var r = getLocalSeguro(sessKey(uid)); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
 
   function onAuthChange(user) {
@@ -722,9 +724,19 @@
           setTimeout(publishProfile, 1500); // publica/actualiza el perfil público de la clínica
         });
       } else {
+        // Sin sesión recordada. Si este equipo YA tiene datos de esta clínica (la sesión no se
+        // pudo guardar, p. ej. por navegador lleno), se entra al tiro como con la caché: esperar a
+        // bajar toda la clínica superaba los 8 s y la pantalla decía "tardando más de lo normal".
+        aplicar(info, false, true);
+        var hayLocal = false;
+        try { hayLocal = getLocalSeguro(nsKey('appointments')) != null || getLocalSeguro(nsKey('patients')) != null; } catch (e) {}
+        if (hayLocal) {
+          fire({ user: user, clinicId: info.clinicId, clinic: info.clinic, role: info.role, fromCache: true });
+          pullAll().then(function () { liveKv(); flushDirty(); setTimeout(publishProfile, 1500); });
+          return;
+        }
         // PRIMER arranque en este equipo: no hay nada guardado que mostrar, así que se entra
         // cuando los datos ya bajaron — igual que antes, sin parpadeo de panel vacío.
-        aplicar(info, false, true);
         pullAll().then(function () {
           liveKv();
           flushDirty();
