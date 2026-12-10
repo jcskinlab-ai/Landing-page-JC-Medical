@@ -544,6 +544,10 @@ function importAllWeb() {
     window.JCSAAS.importWebReviews && window.JCSAAS.importWebReviews();
   } catch (e) {
   }
+  try {
+    window.JCSAAS.importWebAppUsers && window.JCSAAS.importWebAppUsers();
+  } catch (e) {
+  }
   return p;
 }
 const PANEL_SECTIONS = { dashboard: 1, agenda: 1, pacientes: 1, salaespera: 1, pendientes: 1, caja: 1, inventario: 1, servicios: 1, equipo: 1, sucursales: 1, marketing: 1, crm: 1, difusiones: 1, agenteia: 1, copilot: 1, automatizaciones: 1, resumen: 1, colaboracion: 1, fidelidad: 1, integraciones: 1, reportes: 1, administracion: 1, consentimientos: 1, fichaeditor: 1, tutoriales: 1, config: 1, appjcm: 1, notasia: 1, resumenia: 1, contraloria: 1, desempeno: 1, encuestas: 1, chatinterno: 1, pagosgastos: 1, remuneraciones: 1, laboratorios: 1, convenios: 1, boletas: 1, pagosonline: 1 };

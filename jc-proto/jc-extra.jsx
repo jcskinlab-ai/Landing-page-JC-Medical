@@ -419,6 +419,8 @@ function ProfileScreen({ T, D, go, openBooking, onBack, onSessionChange }) {
   const [mode, setMode] = useState("menu"); // menu | login | register | editprofile
   const [form, setForm] = useState({ name: "", phone: "", email: "", pass: "", terms: false });
   const [err, setErr] = useState("");
+  // Aviso NO bloqueante: la cuenta se creó en el dispositivo pero no llegó a la clínica (panel).
+  const [syncNote, setSyncNote] = useState("");
   const [busy, setBusy] = useState(false);
   const rewardCost = cfg.reward_cost || 60000;
 
@@ -444,7 +446,7 @@ function ProfileScreen({ T, D, go, openBooking, onBack, onSessionChange }) {
     try {
       const r = await window.jcmRegister(form.name, form.phone, form.pass, form.email);
       if (!r.ok) { setErr(r.msg); setBusy(false); return; }
-      const s = window.jcmSaveSession(r.user); _notifySession(s); setPoints(r.user.points || cfg.pts_start); setMode("menu");
+      const s = window.jcmSaveSession(r.user); _notifySession(s); setPoints(r.user.points || cfg.pts_start); setSyncNote(r.cloudErr || ""); setMode("menu");
     } catch (e) { setErr("Error al registrar. Intenta de nuevo."); }
     setBusy(false);
   }
@@ -457,7 +459,7 @@ function ProfileScreen({ T, D, go, openBooking, onBack, onSessionChange }) {
     } catch (e) { setErr("Error al iniciar sesión."); }
     setBusy(false);
   }
-  function doLogout() { if (window.jcmEndSession) window.jcmEndSession(); _notifySession(null); setPoints(cfg.pts_start || 500); setMode("menu"); }
+  function doLogout() { if (window.jcmEndSession) window.jcmEndSession(); _notifySession(null); setSyncNote(""); setPoints(cfg.pts_start || 500); setMode("menu"); }
   function redeem() {
     if (points < rewardCost) return;
     try {
@@ -558,6 +560,7 @@ function ProfileScreen({ T, D, go, openBooking, onBack, onSessionChange }) {
             <button onClick={doLogout} style={{ fontFamily: T.sans, fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", padding: "11px 14px", borderRadius: 8, cursor: "pointer", background: "transparent", color: T.textMute, border: "1px solid " + T.chipBorder }}>Salir</button>
           </div>
         )}
+        {session && syncNote && <div role="status" style={{ marginTop: 12, fontFamily: T.sans, fontSize: 12, lineHeight: 1.45, color: "#c0285a", background: T.surface2, border: "1px solid " + T.line, borderRadius: 8, padding: "10px 12px" }}>{syncNote}</div>}
 
         {/* PROMOCIONES EXCLUSIVAS */}
         <div style={{ marginTop: 28 }}>

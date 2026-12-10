@@ -471,12 +471,14 @@ function clinicReplyTo() {
   return undefined;
 }
 window.clinicReplyTo = clinicReplyTo;
-// Importa TODAS las bandejas web (reservas + colaboraciones + reseñas) al panel de la clínica.
+// Importa TODAS las bandejas web (reservas + colaboraciones + reseñas + usuarios de la app) al panel de la clínica.
 function importAllWeb() {
   if (!(window.JCSAAS && window.JCSAAS.enabled)) return Promise.resolve(0);
   var p = window.JCSAAS.importWebBookings ? window.JCSAAS.importWebBookings() : Promise.resolve(0);
   try { window.JCSAAS.importWebCollabs && window.JCSAAS.importWebCollabs(); } catch (e) {}
   try { window.JCSAAS.importWebReviews && window.JCSAAS.importWebReviews(); } catch (e) {}
+  // Cuentas que los pacientes crean en la app (tenants/{cid}/appusers → DB 'users').
+  try { window.JCSAAS.importWebAppUsers && window.JCSAAS.importWebAppUsers(); } catch (e) {}
   return p;
 }
 

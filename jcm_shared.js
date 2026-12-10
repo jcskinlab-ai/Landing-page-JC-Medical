@@ -938,10 +938,49 @@ async function jcmRegister(name, phone, password, email) {
   };
   users.push(user);
   DB.set('users', users);
-  // Enviar a Firestore para que el panel lo vea (requiere regla Firestore en appusers)
-  try { if (window.JCSAAS && window.JCSAAS.submitAppUser) window.JCSAAS.submitAppUser({ name: user.name, phone: user.phone, email: user.email, points: user.points, created: user.created }); } catch (e) {}
-  return { ok:true, user };
+  // Enviar a la clínica (colección pública appusers) para que el panel lo vea. La cuenta local
+  // ya quedó creada: si el envío falla, NO se bloquea el registro, pero se devuelve `cloudErr`
+  // para que la app lo muestre, y queda pendiente para reintentarse en la próxima carga/login.
+  const cloud = await jcmPushAppUser(user);
+  return { ok:true, user, cloudErr: cloud.ok ? null : cloud.msg };
 }
+
+// ── Envío de la cuenta a la clínica (tenants/{cid}/appusers) ────────────────
+// Registro local de qué teléfonos ya llegaron a la nube desde ESTE dispositivo, para no
+// re-enviarlos en cada login (cada envío crea un doc nuevo; el panel deduplica igual).
+const _AU_SENT_KEY = 'jcm_appusers_sent_v2';
+function _auSentGet() { try { return JSON.parse(localStorage.getItem(_AU_SENT_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function _auMarkSent(ph) { try { const m = _auSentGet(); m[ph] = Date.now(); localStorage.setItem(_AU_SENT_KEY, JSON.stringify(m)); } catch (e) {} }
+// Devuelve siempre una promesa { ok, msg }. Nunca manda la contraseña ni su hash/salt.
+function jcmPushAppUser(user) {
+  const ph = jcmPhoneKey(user && user.phone);
+  if (!user || ph.length < 8) return Promise.resolve({ ok:false, msg:'Teléfono inválido.' });
+  if (_auSentGet()[ph]) return Promise.resolve({ ok:true, already:true });
+  if (!(window.JCSAAS && window.JCSAAS.submitAppUser)) return Promise.resolve({ ok:false, msg:'Tu cuenta quedó en este dispositivo; se enviará a la clínica al reconectar.' });
+  const send = window.JCSAAS.submitAppUser({ name: user.name, phone: user.phone, email: user.email, created: user.created })
+    .then(() => { _auMarkSent(ph); return { ok:true }; })
+    .catch(e => {
+      const code = (e && e.code) || '';
+      try { console.warn('[JCM] La cuenta no llegó a la clínica:', code, e && e.msg); } catch (x) {}
+      return { ok:false, code, msg:'Tu cuenta quedó creada en este dispositivo, pero no llegó a la clínica (' + ((e && e.msg) || 'error') + '). Se reintentará automáticamente.' };
+    });
+  // Sin señal, Firestore encola la escritura y la promesa no resuelve hasta reconectar:
+  // no se deja colgado el registro; tras 8 s se informa y el envío sigue en segundo plano.
+  const wait = new Promise(res => setTimeout(() => res({ ok:false, code:'timeout', msg:'Tu cuenta quedó creada en este dispositivo; se enviará a la clínica cuando haya conexión.' }), 8000));
+  return Promise.race([send, wait]);
+}
+// Reintenta (en segundo plano) las cuentas locales que aún no llegaron a la clínica.
+function jcmPushPendingAppUsers() {
+  try {
+    const sent = _auSentGet();
+    const users = (window.DB && window.DB.get('users')) || [];
+    users.filter(u => { const ph = jcmPhoneKey(u.phone); return ph.length >= 8 && !sent[ph] && u.name; })
+      .slice(0, 20)
+      .forEach(u => { jcmPushAppUser(u); });
+  } catch (e) {}
+}
+window.jcmPushAppUser = jcmPushAppUser;
+window.jcmPushPendingAppUsers = jcmPushPendingAppUsers;
 
 // Login con TELÉFONO + contraseña (acepta correo de cuentas antiguas).
 async function jcmLogin(phone, password) {
@@ -967,8 +1006,8 @@ async function jcmLogin(phone, password) {
   }
 
   _attReset(key);
-  // Sincronizar con Firestore en cada login (sube usuarios existentes que nunca llegaron)
-  try { if (window.JCSAAS && window.JCSAAS.submitAppUser) window.JCSAAS.submitAppUser({ name: user.name, phone: user.phone, email: user.email, points: user.points, created: user.created }); } catch (e) {}
+  // Si esta cuenta aún no llegó a la clínica (registrada antes del canal, o sin señal), se envía ahora.
+  try { jcmPushAppUser(user); } catch (e) {}
   return { ok:true, user };
 }
 
@@ -1030,26 +1069,12 @@ async function jcmAdminChangePass(oldPass, newPass) {
   return jcmAdminSetPass(newPass, user);
 }
 
-// ── MIGRACIÓN: sube todos los usuarios del localStorage a Firestore appusers ──
-// Se ejecuta una vez por dispositivo/browser cuando la app paciente está lista.
-// Así los usuarios registrados antes del canal appusers aparecen en el panel.
+// ── PENDIENTES: sube las cuentas locales que aún no llegaron a la clínica ──
+// Al quedar lista la conexión pública con la clínica (app paciente). Cubre las cuentas creadas
+// antes de que existiera el canal appusers y las que se crearon sin señal o con la regla de
+// Firestore aún sin publicar: cada una se marca como enviada solo cuando el servidor la acepta.
 (function () {
-  var FLAG = 'jcm_appusers_pushed_v1';
-  function push() {
-    try {
-      if (localStorage.getItem(FLAG)) return;
-      if (!window.JCSAAS || !window.JCSAAS.submitAppUser) return;
-      var users = (window.DB && window.DB.get('users')) || [];
-      if (!users.length) return;
-      users.forEach(function (u) {
-        if (u.name || u.phone) {
-          try { window.JCSAAS.submitAppUser({ name: u.name, phone: u.phone, email: u.email, points: u.points || 0, created: u.created }); } catch (e) {}
-        }
-      });
-      localStorage.setItem(FLAG, String(Date.now()));
-    } catch (e) {}
-  }
-  window.addEventListener('jcsaas:public', push, { once: true });
+  window.addEventListener('jcsaas:public', function () { setTimeout(jcmPushPendingAppUsers, 1500); }, { once: true });
 })();
 
 // ── NOTICIAS RSS (caché 1 h) ───────────────────────────────────────────────

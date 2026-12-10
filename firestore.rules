@@ -152,31 +152,25 @@ service cloud.firestore {
       allow read, update, delete: if signedIn() && myClinic() == clinicId;
     }
 
-    // Usuarios registrados en la app de la clínica (el paciente se registra sin login).
-    // El doc ID es el teléfono normalizado (solo dígitos) → idempotente.
+    // Cuentas que los pacientes crean en la app de la clínica (sin login). Mismo patrón que
+    // bookings: el alta anónima solo CREA (id aleatorio); la clínica logueada lee/importa/marca.
+    // NUNCA viaja la contraseña: solo datos de contacto. Sin `points`: el bono lo pone el panel.
     match /tenants/{clinicId}/appusers/{doc} {
-      // C-02: el ALTA pública se acota como las reservas (shape + createdAt ±5 min + clínica
-      // activa) para bloquear spam masivo y altas en clínicas inexistentes/suspendidas.
-      allow create: if request.resource.data.keys().hasOnly(['name','phone','email','points','created','createdAt'])
-                    // OJO: request.resource.data.size() cuenta CLAVES del mapa, no bytes; con el
-                    // hasOnly de 6 claves este chequeo no aporta nada. Los topes reales son los de
-                    // tipo/longitud de abajo.
-                    && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() < 120))
-                    && (!('phone' in request.resource.data) || (request.resource.data.phone is string && request.resource.data.phone.size() < 30))
+      allow create: if request.resource.data.keys().hasOnly(['name','phone','email','created','createdAt','source'])
+                    && request.resource.data.keys().hasAll(['name','phone','createdAt'])
+                    && request.resource.data.name is string
+                    && request.resource.data.name.size() >= 2
+                    && request.resource.data.name.size() < 120
+                    && request.resource.data.phone is string
+                    && request.resource.data.phone.size() >= 8
+                    && request.resource.data.phone.size() < 30
                     && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() < 160))
-                    // SEG · `points` venía en el hasOnly SIN restringir su valor: un paciente se
-                    // registraba con points: 999999 e importWebAppUsers los copiaba tal cual al
-                    // panel, canjeando descuentos falsos. El alta anónima debe traer 0; solo la
-                    // clínica logueada puede fijar puntos.
-                    && ((signedIn() && myClinic() == clinicId)
-                        || !('points' in request.resource.data)
-                        || request.resource.data.points == 0)
+                    && (!('created' in request.resource.data) || (request.resource.data.created is string && request.resource.data.created.size() < 40))
+                    && (!('source' in request.resource.data) || request.resource.data.source == 'app')
                     && request.resource.data.createdAt is number
                     && request.resource.data.createdAt >= request.time.toMillis() - 300000
                     && request.resource.data.createdAt <= request.time.toMillis() + 300000
                     && clinicActive(clinicId);
-      // C-02: el UPDATE ya NO es público → nadie anónimo puede sobrescribir/pisar los usuarios
-      // de otra clínica. Solo la clínica logueada ajusta puntos/datos de SUS usuarios.
       allow read, update, delete: if signedIn() && myClinic() == clinicId;
     }
 

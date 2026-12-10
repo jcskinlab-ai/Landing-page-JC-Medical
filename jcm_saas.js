@@ -1203,35 +1203,75 @@
       }).catch(function (e) { noop(e); return 0; });
     },
     // ── APP USERS (pacientes registrados en la app de la clínica) ──
+    // Mismo patrón que las reservas web: la app pública (sin login) CREA un doc en la colección
+    // pública tenants/{cid}/appusers y el panel (logueado) lo importa a DB 'users'.
+    // · Solo viajan datos de contacto: NUNCA la contraseña ni su hash/salt.
+    // · Sin `points`: el bono de bienvenida lo pone el panel al importar (un alta anónima no
+    //   puede fijar puntos). Antes se mandaba points: 500 y la regla exigía 0 → Firestore
+    //   rechazaba el alta y el .catch(noop) lo escondía: "Usuarios registrados" vacío.
+    // · add() con id aleatorio (no el teléfono): el alta es siempre un `create` y no sirve para
+    //   averiguar desde fuera qué teléfonos ya están registrados. El dedup lo hace el import.
+    // · El error NO se traga: se rechaza con { code, msg } para que la app lo muestre.
     submitAppUser: function (data) {
-      if (!db || !state.clinicId) return Promise.resolve(null);
-      var safe = { name: data.name || '', phone: data.phone || '', email: data.email || '', points: data.points || 0, created: data.created || new Date().toISOString(), createdAt: Date.now() };
-      // Usar teléfono normalizado como ID del doc → idempotente (updates en lugar de duplicados)
-      var docId = (data.phone || '').replace(/\D/g, '');
-      var ref = docId.length >= 6
-        ? db.collection('tenants').doc(state.clinicId).collection('appusers').doc(docId)
-        : db.collection('tenants').doc(state.clinicId).collection('appusers').doc();
-      return ref.set(safe).catch(noop);
+      if (!db || !state.clinicId) return Promise.reject({ code: 'not-ready', msg: 'La conexión con la clínica aún no está lista.' });
+      data = data || {};
+      function s(v, max) { return String(v == null ? '' : v).trim().slice(0, max); }
+      var doc = {
+        name: s(data.name, 119), phone: s(data.phone, 29), email: s(data.email, 159).toLowerCase(),
+        created: s(data.created, 39) || new Date().toISOString(), source: 'app', createdAt: Date.now()
+      };
+      return db.collection('tenants').doc(state.clinicId).collection('appusers').add(doc)
+        .then(function (ref) { return ref.id; })
+        .catch(function (e) {
+          var code = (e && e.code) || 'error';
+          try { console.warn('[JCSAAS] submitAppUser falló:', code, e && e.message); } catch (x) {}
+          var msg = code.indexOf('permission') >= 0 ? 'La clínica no aceptó el registro (permiso denegado).'
+            : code.indexOf('app-check') >= 0 || code.indexOf('appCheck') >= 0 ? 'Falló la verificación anti-abuso (App Check).'
+            : code.indexOf('unavailable') >= 0 ? 'Sin conexión con el servidor.'
+            : 'No se pudo enviar el registro a la clínica.';
+          throw { code: code, msg: msg };
+        });
     },
+    // La clínica (logueada) importa a DB 'users' las altas de la app que aún no importó.
+    // Como importWebBookings: dedup (id de doc, teléfono y correo), MARCA imported:true y no borra.
     importWebAppUsers: function () {
       if (!db || !state.clinicId || !window.DB) return Promise.resolve(0);
-      return db.collection('tenants').doc(state.clinicId).collection('appusers').orderBy('createdAt', 'asc').limit(500).get()
-        .then(function (s) {
-          if (s.empty) return 0;
-          var users = window.DB.get('users') || [];
-          var byPhone = {}; users.forEach(function (u) { var p = (u.phone || '').replace(/\D/g, ''); if (p.length >= 8) byPhone[p] = 1; });
-          var added = 0;
-          s.forEach(function (d) {
-            var b = d.data();
-            var ph = (b.phone || '').replace(/\D/g, '');
-            if (ph.length >= 8 && byPhone[ph]) return;
-            users.push({ id: d.id, name: b.name || '', phone: b.phone || '', email: b.email || '', points: b.points || 0, created: b.created || '', createdAt: b.createdAt || Date.now(), _source: 'web' });
-            if (ph.length >= 8) byPhone[ph] = 1;
-            added++;
+      var col = db.collection('tenants').doc(state.clinicId).collection('appusers');
+      return col.orderBy('createdAt', 'asc').limit(500).get().then(function (s) {
+        if (s.empty) return 0;
+        var users = window.DB.get('users') || [];
+        var digits = function (p) { return String(p || '').replace(/\D/g, ''); };
+        var byWid = {}, byPhone = {}, byEmail = {};
+        users.forEach(function (u) {
+          if (u._wid) byWid[u._wid] = 1;
+          if (u.id) byWid[u.id] = 1; // importaciones antiguas usaban el id del doc tal cual
+          var ph = digits(u.phone); if (ph.length >= 8) byPhone[ph] = 1;
+          var em = String(u.email || '').trim().toLowerCase(); if (em) byEmail[em] = 1;
+        });
+        var pts = 500;
+        try { var c = window.DB.cfg ? window.DB.cfg() : (window.DB.get('config') || {}); if (c && c.pts_start != null && !isNaN(+c.pts_start)) pts = +c.pts_start; } catch (e) {}
+        var added = 0, toMark = [];
+        s.forEach(function (d) {
+          var b = d.data() || {};
+          if (b.imported) return;          // ya importado en una corrida anterior
+          toMark.push(d.id);               // se marca aunque sea duplicado (no se re-evalúa)
+          var ph = digits(b.phone), em = String(b.email || '').trim().toLowerCase();
+          if (byWid[d.id] || (ph.length >= 8 && byPhone[ph]) || (em && byEmail[em])) return;
+          users.push({
+            id: 'wa' + d.id, _wid: d.id, name: b.name || '', phone: b.phone || '', email: em,
+            points: pts, bonus_given: true, created: b.created || new Date(b.createdAt || Date.now()).toISOString(),
+            createdAt: b.createdAt || Date.now(), _source: 'web'
           });
-          if (added) window.DB.set('users', added > 0 ? users : (window.DB.get('users') || []));
-          return added;
-        }).catch(function (e) { noop(e); return 0; });
+          byWid[d.id] = 1; if (ph.length >= 8) byPhone[ph] = 1; if (em) byEmail[em] = 1;
+          added++;
+        });
+        if (added) window.DB.set('users', users);
+        toMark.forEach(function (id) { col.doc(id).update({ imported: true, importedAt: Date.now() }).catch(noop); });
+        return added;
+      }).catch(function (e) {
+        try { console.warn('[JCSAAS] importWebAppUsers falló:', (e && e.code) || e); } catch (x) {}
+        return 0;
+      });
     },
     // ── RESEÑAS (formulario público por clínica) ──
     reviewLink: function (cid) { return (window.jcmPubBase ? window.jcmPubBase() : location.origin) + '/review.html?c=' + (cid || state.clinicId || ''); },

@@ -70,10 +70,22 @@ function UsuariosApp({ T }) {
     const a = document.createElement("a"); a.href = "data:text/csv;charset=utf-8,﻿" + encodeURIComponent(csv); a.download = "usuarios-app.csv"; a.click();
   }
   const rulesCode = `match /tenants/{clinicId}/appusers/{doc} {
-  allow create, update: if request.resource.data.keys().hasOnly(
-    ['name','phone','email','points','created','createdAt']
-  ) && request.resource.data.size() < 1000;
-  allow read, delete: if request.auth != null;
+  allow create: if request.resource.data.keys().hasOnly(['name','phone','email','created','createdAt','source'])
+                && request.resource.data.keys().hasAll(['name','phone','createdAt'])
+                && request.resource.data.name is string
+                && request.resource.data.name.size() >= 2
+                && request.resource.data.name.size() < 120
+                && request.resource.data.phone is string
+                && request.resource.data.phone.size() >= 8
+                && request.resource.data.phone.size() < 30
+                && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() < 160))
+                && (!('created' in request.resource.data) || (request.resource.data.created is string && request.resource.data.created.size() < 40))
+                && (!('source' in request.resource.data) || request.resource.data.source == 'app')
+                && request.resource.data.createdAt is number
+                && request.resource.data.createdAt >= request.time.toMillis() - 300000
+                && request.resource.data.createdAt <= request.time.toMillis() + 300000
+                && clinicActive(clinicId);
+  allow read, update, delete: if signedIn() && myClinic() == clinicId;
 }`;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>

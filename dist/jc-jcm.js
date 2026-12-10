@@ -71,10 +71,22 @@ function UsuariosApp({ T }) {
     a.click();
   }
   const rulesCode = `match /tenants/{clinicId}/appusers/{doc} {
-  allow create, update: if request.resource.data.keys().hasOnly(
-    ['name','phone','email','points','created','createdAt']
-  ) && request.resource.data.size() < 1000;
-  allow read, delete: if request.auth != null;
+  allow create: if request.resource.data.keys().hasOnly(['name','phone','email','created','createdAt','source'])
+                && request.resource.data.keys().hasAll(['name','phone','createdAt'])
+                && request.resource.data.name is string
+                && request.resource.data.name.size() >= 2
+                && request.resource.data.name.size() < 120
+                && request.resource.data.phone is string
+                && request.resource.data.phone.size() >= 8
+                && request.resource.data.phone.size() < 30
+                && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() < 160))
+                && (!('created' in request.resource.data) || (request.resource.data.created is string && request.resource.data.created.size() < 40))
+                && (!('source' in request.resource.data) || request.resource.data.source == 'app')
+                && request.resource.data.createdAt is number
+                && request.resource.data.createdAt >= request.time.toMillis() - 300000
+                && request.resource.data.createdAt <= request.time.toMillis() + 300000
+                && clinicActive(clinicId);
+  allow read, update, delete: if signedIn() && myClinic() == clinicId;
 }`;
   return /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 14 } }, /* @__PURE__ */ React.createElement(JcmCard, { T }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { fontFamily: T.serif, fontSize: 20, color: T.text } }, "Usuarios registrados ", /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: T.textMute } }, "\xB7 ", users.length)), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8 } }, /* @__PURE__ */ React.createElement(JcmBtn, { T, ghost: true, onClick: pull }, syncing ? "Sincronizando\u2026" : "\u21BB Traer usuarios web"), users.length > 0 && /* @__PURE__ */ React.createElement(JcmBtn, { T, ghost: true, onClick: expUsers }, "\u2193 CSV"))), users.length === 0 && /* @__PURE__ */ React.createElement("div", { style: { background: T.surface2, border: "1px solid " + T.line, borderRadius: 8, padding: "12px 14px", marginBottom: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { fontFamily: T.sans, fontSize: 12.5, color: T.text, marginBottom: 6 } }, "Para que los registros de la app lleguen al panel, agrega esta regla en ", /* @__PURE__ */ React.createElement("b", null, "Firestore \u2192 Reglas"), ":"), /* @__PURE__ */ React.createElement("button", { onClick: () => setShowRules((r) => !r), style: { fontFamily: T.sans, fontSize: 11.5, color: T.accent, background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline" } }, showRules ? "Ocultar regla" : "Ver regla de Firestore"), showRules && /* @__PURE__ */ React.createElement("pre", { style: { marginTop: 10, fontFamily: "monospace", fontSize: 11, color: T.text, background: T.bg, border: "1px solid " + T.line, borderRadius: 6, padding: "10px 12px", overflowX: "auto", whiteSpace: "pre-wrap" } }, rulesCode)), users.length > 0 && /* @__PURE__ */ React.createElement("input", { value: q, onChange: (e) => setQ(e.target.value), placeholder: "Buscar por nombre, correo o tel\xE9fono\u2026", style: { width: "100%", padding: "10px 13px", borderRadius: 6, border: "1px solid " + T.line, background: T.bg, color: T.text, fontFamily: T.sans, fontSize: 13, outline: "none", marginBottom: 12 } }), users.length === 0 && !syncing && /* @__PURE__ */ React.createElement("p", { style: { fontFamily: T.sans, fontSize: 12.5, color: T.textMute, marginTop: 6 } }, 'A\xFAn no hay usuarios. Agrega la regla de Firestore y luego toca "\u21BB Traer usuarios web".'), syncing && /* @__PURE__ */ React.createElement("p", { style: { fontFamily: T.sans, fontSize: 12.5, color: T.textMute } }, "Buscando usuarios en la nube\u2026"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 0 } }, filtered.map((u, i) => {
     const tickets = ticketsByUser[u.name] || 0;
