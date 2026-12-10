@@ -100,15 +100,30 @@
   items.sort(function (a, b) { return b.bytes - a.bytes; });
 
   // El clinicId se deduce de las claves presentes: no dependemos de que la app esté cargada.
+  // Los ids llevan guiones (jc-medical-qI9deP) y puede haber VARIAS clínicas en el mismo navegador
+  // (p. ej. una de revisión). Orden: 1) la sesión recordada (jcm_sess_<uid>.clinicId), que es la
+  // clínica en uso; 2) la clínica con más datos; 3) las fotos faciales.
+  var tenants = {};
+  items.forEach(function (it) {
+    var mt = it.k.match(/^jcm_(.+?)_(?:__dirty__|__base_\w+|appointments|patients|config|team)$/);
+    if (mt && mt[1] !== "sess" && mt[1] !== "facephotos") tenants[mt[1]] = 0;
+  });
+  Object.keys(tenants).forEach(function (t) {
+    items.forEach(function (it) { if (it.k.indexOf("jcm_" + t + "_") === 0) tenants[t] += it.bytes; });
+  });
   var cid = null;
-  for (var j = 0; j < items.length; j++) {
-    var m = items[j].k.match(/^jcm_facephotos_(.+)$/);
-    if (m && m[1] !== "local") { cid = m[1]; break; }
+  items.forEach(function (it) {
+    if (cid || it.k.indexOf("jcm_sess_") !== 0) return;
+    try { var ss = JSON.parse(LS.getItem(it.k) || "null"); if (ss && ss.clinicId) cid = String(ss.clinicId); } catch (e) {}
+  });
+  if (!cid) {
+    var tk = Object.keys(tenants).sort(function (a, b) { return tenants[b] - tenants[a]; });
+    if (tk.length) cid = tk[0];
   }
   if (!cid) {
-    for (var j2 = 0; j2 < items.length; j2++) {
-      var m2 = items[j2].k.match(/^jcm_([A-Za-z0-9]{6,})_config$/);
-      if (m2) { cid = m2[1]; break; }
+    for (var j = 0; j < items.length; j++) {
+      var m = items[j].k.match(/^jcm_facephotos_(.+)$/);
+      if (m && m[1] !== "local") { cid = m[1]; break; }
     }
   }
 
@@ -163,12 +178,21 @@
   ));
 
   // ── 2. Pendientes de sincronizar: lo primero que hay que saber antes de borrar nada ──
+  // Se suman los pendientes de TODAS las clínicas presentes: antes se leía solo el de la clínica
+  // deducida, y si esa deducción fallaba el contador decía "0" aunque hubiera cambios sin subir.
   var dirty = {}, dirtyCount = 0;
-  try {
-    var dk = "jcm_" + (cid ? cid + "_" : "") + "__dirty__";
-    dirty = JSON.parse(LS.getItem(dk) || "{}") || {};
-    dirtyCount = Object.keys(dirty).length;
-  } catch (e) {}
+  items.forEach(function (it) {
+    var md = it.k.match(/^jcm_(?:(.+)_)?__dirty__$/);
+    if (!md) return;
+    try {
+      var mm = JSON.parse(LS.getItem(it.k) || "{}") || {};
+      Object.keys(mm).forEach(function (x) {
+        var t = md[1] || "";
+        dirty[(t && t !== cid) ? (t + " · " + x) : x] = mm[x];
+      });
+    } catch (e) {}
+  });
+  dirtyCount = Object.keys(dirty).length;
   app.appendChild(el(
     '<div class="card"><h2>Pendientes de subir a la nube</h2>' +
     (dirtyCount
