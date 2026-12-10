@@ -3408,20 +3408,11 @@ function Agenda({ T, appts, patients, addAppt, addPatient, updateAppt, removeApp
         const n = appts.filter(a => apptDayOff(a) === 0 && a.status !== "anulada").length;
         // Compacto (ref. del usuario): título + insignia "N citas hoy" en una sola línea, en vez del
         // bloque de 3 líneas (eyebrow + título + subtítulo) que ocupaba espacio de más arriba de la barra.
-        if (typeof isMediqueAdminPreview === "function" && isMediqueAdminPreview()) {
-          return (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "0 0 12px" }}>
-              <h1 style={{ fontFamily: T.serif, fontWeight: 400, fontSize: 20, letterSpacing: "-.01em", color: T.text, margin: 0, lineHeight: 1, textShadow: heroShadow }}>Agenda</h1>
-              <span style={{ fontFamily: T.sans, fontSize: 10.5, fontWeight: 600, color: T.accent, background: T.accent + "18", borderRadius: 999, padding: "3px 10px", whiteSpace: "nowrap" }}>{n} cita{n === 1 ? "" : "s"} hoy</span>
-            </div>
-          );
-        }
+        // Liberado a todas las clínicas (antes solo isMediqueAdminPreview).
         return (
-          <div style={{ margin: "0 0 12px" }}>
-            {/* Eyebrow "Agenda de la clínica" quitado (distill): decía lo mismo que el h1 "Reservas y
-                Citas" justo debajo — kicker redundante, no aporta contexto nuevo. */}
-            <h1 style={{ fontFamily: T.serif, fontWeight: 400, fontSize: "clamp(19px, 2vw, 23px)", letterSpacing: "-.01em", color: T.text, margin: 0, lineHeight: 1.05, textShadow: heroShadow }}>Reservas y Citas</h1>
-            <div style={{ fontFamily: T.sans, fontSize: 11.5, color: T.textMute, marginTop: 4, textShadow: heroShadow }}>{n === 0 ? "No hay citas para hoy." : n + " cita" + (n === 1 ? "" : "s") + " hoy."} Gestiona horarios, confirma asistencias y agenda nuevas atenciones.</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "0 0 12px" }}>
+            <h1 style={{ fontFamily: T.serif, fontWeight: 400, fontSize: 20, letterSpacing: "-.01em", color: T.text, margin: 0, lineHeight: 1, textShadow: heroShadow }}>Agenda</h1>
+            <span style={{ fontFamily: T.sans, fontSize: 10.5, fontWeight: 600, color: T.accent, background: T.accent + "18", borderRadius: 999, padding: "3px 10px", whiteSpace: "nowrap" }}>{n} cita{n === 1 ? "" : "s"} hoy</span>
           </div>
         );
       })()}
@@ -3506,7 +3497,7 @@ function Agenda({ T, appts, patients, addAppt, addPatient, updateAppt, removeApp
               restaba nitidez a la montaña comparado con la vista semanal. */}
           <div className="jc-day-timeline" style={{ flex: "1 1 460px", minWidth: 0, height: "72vh", display: "flex", flexDirection: "column", overflow: "hidden", border: "1px solid " + T.line, borderRadius: luxF ? 16 : 12, boxShadow: luxF ? T.shadow : "none" }}>
             <div style={{ flexShrink: 0, textAlign: "center", padding: "11px 16px", borderBottom: "1px solid " + T.lineSoft, fontFamily: T.sans, fontSize: 12.5, fontWeight: 500, color: T.textMute }}>
-              {(typeof isMediqueAdminPreview === "function" && isMediqueAdminPreview()) ? dayHeaderInfo : dayTitle}
+              {dayHeaderInfo}
             </div>
             {/* FASE C (solo dental) · Filtro por sillón. Los contadores se calculan sobre TODAS las
                 citas del día, así que "Sin asignar" (citas antiguas sin `camilla`) siempre está a la
@@ -3561,7 +3552,6 @@ function Agenda({ T, appts, patients, addAppt, addPatient, updateAppt, removeApp
                   <a key={a.id} data-appt href={apptHref(a)}
                     onClick={e => { if (!jcmPlainClick(e)) return; e.preventDefault(); e.stopPropagation(); if (dayShowT.current) { clearTimeout(dayShowT.current); dayShowT.current = null; } setHoverA(null); setEdit(a); setEditOnly(null); }}
                     onMouseEnter={e => {
-                      if (!(typeof isMediqueAdminPreview === "function" && isMediqueAdminPreview())) return;
                       if (dayHideT.current) clearTimeout(dayHideT.current);
                       if (dayShowT.current) clearTimeout(dayShowT.current);
                       const mx = e.clientX, my = e.clientY;
