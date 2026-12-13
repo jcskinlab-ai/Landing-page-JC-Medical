@@ -520,7 +520,10 @@ function recitaFor(p) {
       return {};
     }
   })();
-  const desc = descCfg.recita_desc_val ? descCfg.recita_desc_tipo === "pct" ? Math.max(0, Math.round(precio * (1 - descCfg.recita_desc_val / 100) / 1e3) * 1e3) : Math.max(0, precio - descCfg.recita_desc_val) : precio > 2e4 ? precio - 2e4 : precio;
+  const descPor = descCfg.recita_desc_por && descCfg.recita_desc_por[fam] || null;
+  const dTipo = descPor && descPor.val ? descPor.tipo : descCfg.recita_desc_tipo;
+  const dVal = descPor && descPor.val ? Number(descPor.val) : Number(descCfg.recita_desc_val);
+  const desc = dVal ? dTipo === "pct" ? Math.max(0, Math.round(precio * (1 - dVal / 100) / 1e3) * 1e3) : Math.max(0, precio - dVal) : precio > 2e4 ? precio - 2e4 : precio;
   const due = new Date(refTs + umbral * 30.44 * 24 * 60 * 60 * 1e3);
   return { fam, refTs, motivo, msg, due, vence: meses >= umbral, precio, desc, precioFmt: fmtP(precio), descFmt: fmtP(desc) };
 }

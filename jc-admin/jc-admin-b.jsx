@@ -456,11 +456,15 @@ function recitaFor(p) {
   // Precio preferente: usa el descuento configurado por la clínica (Configuración → Plantillas →
   // "Descuento de re-cita", RecitaDescCard) si existe; si nunca se configuró, cae al comportamiento
   // de siempre (−$20.000 fijo) para no cambiarle el mensaje a nadie que no haya tocado nada.
+  // Si la clínica le dejó a ESTE procedimiento un descuento propio (recita_desc_por[fam]), manda ese.
   const descCfg = (() => { try { return (window.DB && DB.cfg()) || {}; } catch (e) { return {}; } })();
-  const desc = descCfg.recita_desc_val
-    ? (descCfg.recita_desc_tipo === "pct"
-        ? Math.max(0, Math.round(precio * (1 - descCfg.recita_desc_val / 100) / 1000) * 1000)
-        : Math.max(0, precio - descCfg.recita_desc_val))
+  const descPor = (descCfg.recita_desc_por && descCfg.recita_desc_por[fam]) || null;
+  const dTipo = (descPor && descPor.val) ? descPor.tipo : descCfg.recita_desc_tipo;
+  const dVal = (descPor && descPor.val) ? Number(descPor.val) : Number(descCfg.recita_desc_val);
+  const desc = dVal
+    ? (dTipo === "pct"
+        ? Math.max(0, Math.round(precio * (1 - dVal / 100) / 1000) * 1000)
+        : Math.max(0, precio - dVal))
     : (precio > 20000 ? precio - 20000 : precio);
   const due = new Date(refTs + umbral * 30.44 * 24 * 60 * 60 * 1000);
   // refTs (fecha de la última sesión de esa familia) sale hacia fuera porque es lo que identifica el

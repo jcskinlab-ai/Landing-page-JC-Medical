@@ -2628,48 +2628,106 @@ function RecitaPlazoCard({ T }) {
     </div>
   );
 }
+// Descuento de re-cita. Hay un descuento GENERAL (recita_desc_tipo/val) y, desplegando
+// "Descuento por procedimiento", uno propio para cada familia (recita_desc_por[fam] = {tipo,val}).
+// recitaFor() usa el del procedimiento si existe; si no, el general; si no, −$20.000 de siempre.
+// Vista previa: el desplegable por procedimiento solo se ve en la clínica propia (isMediqueAdminPreview).
+const RECITA_DESC_PROCS = [
+  ["toxina", "💉 Toxina botulínica", 150000],
+  ["sculptra", "🧬 Sculptra / bioestimulador", 450000],
+  ["rino", "👃 Rinomodelación / relleno", 300000]
+];
+function recitaDescApply(precio, tipo, n) {
+  if (!n) return precio;
+  return tipo === "pct" ? Math.max(0, Math.round(precio * (1 - n / 100) / 1000) * 1000) : Math.max(0, precio - n);
+}
 function RecitaDescCard({ T }) {
   const DB = _db();
   const cfg0 = (() => { try { return (window.DB && DB.cfg()) || {}; } catch (e) { return {}; } })();
+  const porOn = !!(window.isMediqueAdminPreview && window.isMediqueAdminPreview());
   const [tipo, setTipo] = useState(cfg0.recita_desc_tipo || "fijo");
   // Sin valor guardado, el campo queda VACÍO y muestra un ejemplo como placeholder (no un
   // valor prellenado que parezca fijo). Al escribir, es totalmente editable.
   const [val, setVal]   = useState(cfg0.recita_desc_val != null ? String(cfg0.recita_desc_val) : "");
+  const [por, setPor] = useState(() => {
+    const src = (cfg0.recita_desc_por && typeof cfg0.recita_desc_por === "object") ? cfg0.recita_desc_por : {};
+    const o = {};
+    RECITA_DESC_PROCS.forEach(([k]) => { const x = src[k] || {}; o[k] = { tipo: x.tipo === "pct" ? "pct" : "fijo", val: x.val ? String(x.val) : "" }; });
+    return o;
+  });
+  const nPor = RECITA_DESC_PROCS.filter(([k]) => parseInt(por[k].val, 10) > 0).length;
+  const [openPor, setOpenPor] = useState(false);
   const [saved, setSaved] = useState(false);
+  const setPorK = (k, patch) => setPor(o => ({ ...o, [k]: { ...o[k], ...patch } }));
   function save() {
     const n = parseInt(val, 10);
-    if (!n || n <= 0) return;
-    try { DB.set("config", Object.assign({}, DB.cfg(), { recita_desc_tipo: tipo, recita_desc_val: n })); setSaved(true); setTimeout(() => setSaved(false), 1800); window.jcmToast && window.jcmToast("Descuento de re-cita guardado.", "ok"); } catch (e) {}
+    const cleanPor = {};
+    RECITA_DESC_PROCS.forEach(([k]) => { const v = parseInt(por[k].val, 10); if (v > 0) cleanPor[k] = { tipo: por[k].tipo, val: v }; });
+    if (!(n > 0) && !Object.keys(cleanPor).length) return;
+    const patch = { recita_desc_tipo: tipo, recita_desc_val: n > 0 ? n : null };
+    if (porOn) patch.recita_desc_por = cleanPor;
+    try { DB.set("config", Object.assign({}, DB.cfg(), patch)); setSaved(true); setTimeout(() => setSaved(false), 1800); window.jcmToast && window.jcmToast("Descuento de re-cita guardado.", "ok"); } catch (e) {}
   }
   const preview = (() => {
     const n = parseInt(val, 10) || 0;
     if (!n) return "";
-    const ejemplo = 150000;
-    const desc = tipo === "pct" ? Math.round(ejemplo * (1 - n / 100) / 1000) * 1000 : Math.max(0, ejemplo - n);
-    return "Ej. Botox $150.000 → precio preferente $" + desc.toLocaleString("es-CL");
+    return "Ej. Botox $150.000 → precio preferente $" + recitaDescApply(150000, tipo, n).toLocaleString("es-CL");
   })();
   const DS = window.JCDS, luxF = DS && (typeof jcdsLux === "function" ? jcdsLux() : false);
   const inp = luxF ? { ...DS.ctl(T), width: "100%" } : { fontFamily: T.sans, fontSize: 13, padding: "9px 11px", borderRadius: 8, border: "1px solid " + T.line, background: T.bg, color: T.text, outline: "none", width: "100%", boxSizing: "border-box" };
+  const seg = (cur, set, small) => [["fijo", small ? "$" : "Monto fijo (CLP)"], ["pct", small ? "%" : "Porcentaje (%)"]].map(([k, l]) => (
+    <button key={k} onClick={() => set(k)} style={{ flex: small ? "0 0 38px" : 1, padding: small ? "8px 0" : "9px 0", borderRadius: 8, border: "1px solid " + (cur === k ? T.accent : T.line), background: cur === k ? T.accent + "14" : T.bg, color: cur === k ? T.accent : T.textMute, fontFamily: T.sans, fontSize: 12, fontWeight: cur === k ? 600 : 400, cursor: "pointer" }}>{l}</button>
+  ));
+  const genN = parseInt(val, 10) || 0;
   return (
     <div style={luxF ? { ...DS.card(T), padding: "18px 20px", marginBottom: 14 } : { background: T.surface, border: "1px solid " + T.line, borderRadius: 12, padding: "18px 18px", marginBottom: 14 }}>
       <div style={{ fontFamily: T.serif, fontSize: 18, color: T.text, display: "flex", alignItems: "center", gap: 8, marginBottom: 5 }}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T.accent} strokeWidth="1.6"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
         Campaña re-cita · Descuento preferente
       </div>
-      <div style={{ fontFamily: T.sans, fontSize: 11.5, color: T.textMute, marginBottom: 14, lineHeight: 1.5 }}>Define cuánto se descuenta al precio del procedimiento en el mensaje de WhatsApp de re-cita. Puedes usar un monto fijo (ej. $20.000 menos) o un porcentaje.</div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-        {[["fijo", "Monto fijo (CLP)"], ["pct", "Porcentaje (%)"]].map(([k, l]) => (
-          <button key={k} onClick={() => setTipo(k)} style={{ flex: 1, padding: "9px 0", borderRadius: 8, border: "1px solid " + (tipo === k ? T.accent : T.line), background: tipo === k ? T.accent + "14" : T.bg, color: tipo === k ? T.accent : T.textMute, fontFamily: T.sans, fontSize: 12, fontWeight: tipo === k ? 600 : 400, cursor: "pointer" }}>{l}</button>
-        ))}
-      </div>
+      <div style={{ fontFamily: T.sans, fontSize: 11.5, color: T.textMute, marginBottom: 14, lineHeight: 1.5 }}>Define cuánto se descuenta al precio del procedimiento en el mensaje de WhatsApp de re-cita. Puedes usar un monto fijo (ej. $20.000 menos) o un porcentaje.{porOn ? " Despliega «Descuento por procedimiento» para dejarle a cada uno su propio descuento; los que dejes vacíos usan el general." : ""}</div>
+      {porOn && <div style={{ fontFamily: T.sans, fontSize: 10.5, letterSpacing: ".14em", textTransform: "uppercase", color: T.textFaint, marginBottom: 7 }}>Descuento general</div>}
+      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>{seg(tipo, setTipo)}</div>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <div style={{ position: "relative", flex: 1 }}>
           <input value={val} onChange={e => setVal(e.target.value.replace(/\D/g, ""))} placeholder={tipo === "pct" ? "Ej. 10" : "Ej. 20000"} style={inp} />
           <span style={{ position: "absolute", right: 11, top: "50%", transform: "translateY(-50%)", fontFamily: T.sans, fontSize: 12, color: T.textFaint, pointerEvents: "none" }}>{tipo === "pct" ? "%" : "CLP"}</span>
         </div>
-        <button onClick={save} style={{ flexShrink: 0, padding: "9px 18px", borderRadius: 8, border: "none", background: T.accent, color: T.onAccent, fontFamily: T.sans, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{saved ? "✓ Guardado" : "Guardar"}</button>
+        {!porOn && <button onClick={save} style={{ flexShrink: 0, padding: "9px 18px", borderRadius: 8, border: "none", background: T.accent, color: T.onAccent, fontFamily: T.sans, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{saved ? "✓ Guardado" : "Guardar"}</button>}
       </div>
       {preview && <div style={{ fontFamily: T.sans, fontSize: 11, color: T.textMute, marginTop: 8, fontStyle: "italic" }}>{preview}</div>}
+      {porOn && <>
+        <button onClick={() => setOpenPor(o => !o)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, marginTop: 14, padding: "11px 13px", borderRadius: 10, border: "1px solid " + (openPor ? T.accent + "66" : T.line), background: openPor ? T.accent + "0d" : T.bg, cursor: "pointer", textAlign: "left" }}>
+          <span style={{ flex: 1, fontFamily: T.sans, fontSize: 12.5, fontWeight: 600, color: T.text }}>Descuento por procedimiento</span>
+          <span style={{ fontFamily: T.sans, fontSize: 11, color: nPor ? T.accent : T.textFaint }}>{nPor ? nPor + (nPor === 1 ? " personalizado" : " personalizados") : "Todos usan el general"}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.textMute} strokeWidth="1.8" style={{ transform: openPor ? "rotate(180deg)" : "none", transition: "transform .2s", flexShrink: 0 }}><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        {openPor && <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 2 }}>
+          {RECITA_DESC_PROCS.map(([k, label, ej]) => {
+            const r = por[k], n = parseInt(r.val, 10) || 0;
+            const efTipo = n ? r.tipo : tipo, efN = n || genN;
+            const sub = efN
+              ? "Ej. $" + ej.toLocaleString("es-CL") + " → $" + recitaDescApply(ej, efTipo, efN).toLocaleString("es-CL") + (n ? "" : " · usa el general")
+              : (n ? "" : "Vacío · usa el general");
+            return (
+              <div key={k} style={{ display: "flex", gap: 10, alignItems: "center", padding: "9px 2px", borderBottom: "1px solid " + T.lineSoft }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontFamily: T.sans, fontSize: 12.5, color: T.text }}>{label}</div>
+                  {sub && <div style={{ fontFamily: T.sans, fontSize: 10.5, color: T.textFaint, marginTop: 2 }}>{sub}</div>}
+                </div>
+                <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>{seg(r.tipo, t => setPorK(k, { tipo: t }), true)}</div>
+                <div style={{ position: "relative", width: 140, flexShrink: 0 }}>
+                  <input value={r.val} onChange={e => setPorK(k, { val: e.target.value.replace(/\D/g, "") })} placeholder={r.tipo === "pct" ? "Ej. 10" : "Ej. 20000"} style={{ ...inp, paddingRight: 40 }} />
+                  <span style={{ position: "absolute", right: 11, top: "50%", transform: "translateY(-50%)", fontFamily: T.sans, fontSize: 11.5, color: T.textFaint, pointerEvents: "none" }}>{r.tipo === "pct" ? "%" : "CLP"}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>}
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
+          <button onClick={save} style={{ padding: "9px 18px", borderRadius: 8, border: "none", background: T.accent, color: T.onAccent, fontFamily: T.sans, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{saved ? "✓ Guardado" : "Guardar"}</button>
+        </div>
+      </>}
     </div>
   );
 }
