@@ -180,7 +180,22 @@ const GLOW = {
     // Límite diario global
     const room = Math.max(0, this.CAP - s.today); n = Math.min(n, room);
     if (n > 0) { s.today += n; s.points += n; s.cyclePts += n; s.lifetime += n; while (s.cyclePts >= this.GOAL) { s.cyclePts -= this.GOAL; s.tickets += 1; } }
-    this.save(s); return s;
+    this.save(s);
+    if (n > 0) this.credit(n);
+    return s;
+  },
+  // Los puntos ganados jugando también suben los Glow Points de la CUENTA (los que se ven en
+  // Mi perfil). Antes solo iban a este contador del sorteo y el perfil quedaba fijo en el bono
+  // de bienvenida. Con sesión: suma a users[].points y refresca la sesión para que el perfil lo vea.
+  credit(n) {
+    try {
+      const ss = window.jcmGetSession && window.jcmGetSession();
+      if (!ss || !window.DB) return;
+      const u = (window.DB.get("users") || []).find(x => x.id === ss.id);
+      const np = (u ? (u.points || 0) : (ss.points || 0)) + n;
+      if (window.jcmUpdatePoints) window.jcmUpdatePoints(ss.id, np);
+      if (window.jcmSaveSession) window.jcmSaveSession({ ...ss, points: np });
+    } catch (e) {}
   }
 };
 const SORTEO_PREMIOS = [

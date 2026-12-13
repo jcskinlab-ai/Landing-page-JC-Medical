@@ -1254,8 +1254,11 @@
       function s(v, max) { return String(v == null ? '' : v).trim().slice(0, max); }
       var doc = {
         name: s(data.name, 119), phone: s(data.phone, 29), email: s(data.email, 159).toLowerCase(),
-        created: s(data.created, 39) || new Date().toISOString(), source: 'app', createdAt: Date.now()
+        created: s(data.created, 39) || new Date().toISOString(), createdAt: Date.now()
       };
+      // SIN `source`: la regla PUBLICADA en Firebase (12-jul) solo acepta name/phone/email/points/
+      // created/createdAt (hasOnly) y rechazaba el alta entera por ese campo extra ("permiso
+      // denegado"). La regla nueva de firestore.rules también lo permite ausente.
       return db.collection('tenants').doc(state.clinicId).collection('appusers').add(doc)
         .then(function (ref) { return ref.id; })
         .catch(function (e) {
