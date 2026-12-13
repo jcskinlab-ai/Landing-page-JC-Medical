@@ -3472,6 +3472,8 @@ function FichaClinicaForm({ T, patient, updatePatient }) {
   const [recField, setRecField] = useState(null);
   useEffect(() => { setF(patient.clinica || {}); setSaved(false); }, [patient.id]);
   // Textos predeterminados (plantillas) de "Evaluación y plan", igual que en el registro de procedimientos.
+  // Vista previa: solo en la clínica propia (isMediqueAdminPreview) hasta liberarlo al global.
+  const evTplOn = !!(window.isMediqueAdminPreview && window.isMediqueAdminPreview());
   const [evTpls, setEvTpls] = useState(fichaEvTplLoad);
   const [rescate, setRescate] = useState(null); // modal "Rescatar de fichas": lista de candidatos o null
   function evTplApply(k, body) { setF(prev => ({ ...prev, [k]: prev[k] && prev[k].trim() ? prev[k].replace(/\s*$/, "") + "\n\n" + body : body })); setSaved(false); }
@@ -3702,6 +3704,7 @@ function FichaClinicaForm({ T, patient, updatePatient }) {
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
                 <span style={{ ...lbl, marginBottom: 0 }}>{label}</span>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                {evTplOn && <>
                 <select value="" onChange={e => { const t = evTpls.find(x => x.id === e.target.value); if (t) evTplApply(k, t.body); e.target.value = ""; }} title="Insertar un texto predeterminado"
                   style={{ fontFamily: T.sans, fontSize: 10.5, padding: "5px 8px", borderRadius: 999, border: "1px solid " + T.line, background: T.surface, color: T.textMute, outline: "none", maxWidth: 190 }}>
                   <option value="">Insertar plantilla…</option>
@@ -3709,6 +3712,7 @@ function FichaClinicaForm({ T, patient, updatePatient }) {
                 </select>
                 <button type="button" onClick={() => evTplGuardar(k)} title="Guardar este texto como plantilla" style={{ fontFamily: T.sans, fontSize: 10.5, fontWeight: 600, padding: "5px 11px", borderRadius: 999, cursor: "pointer", border: "1px solid " + T.line, background: "transparent", color: T.accent }}>Guardar plantilla</button>
                 <button type="button" onClick={() => setRescate(fichaEvCandidatos(k, evTpls, patient.id))} title="Ver evaluaciones ya escritas en otras fichas y convertirlas en plantillas" style={{ fontFamily: T.sans, fontSize: 10.5, fontWeight: 600, padding: "5px 11px", borderRadius: 999, cursor: "pointer", border: "1px solid " + T.line, background: "transparent", color: T.textMute }}>Rescatar de fichas</button>
+                </>}
                 <button type="button" onClick={() => dictar(k)} title={grabando ? "Detener dictado" : "Dictar por voz"} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: T.sans, fontSize: 10.5, fontWeight: 600, padding: "5px 11px", borderRadius: 999, cursor: "pointer", border: "1px solid " + (grabando ? "#C0285A" : T.line), background: grabando ? "#C0285A" : "transparent", color: grabando ? "#fff" : T.textMute }}>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
                   {grabando ? "Detener" : "Dictar"}
