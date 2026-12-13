@@ -3363,6 +3363,101 @@ function calcIMC(peso, talla) {
   else { cat = "Obesidad"; col = "#C0285A"; }
   return { v: imc.toFixed(1), cat, col };
 }
+/* ── Plantillas de "Evaluación y plan" (ficha clínica) ──────────────────────────
+ * Textos predeterminados por campo (evaluacion | plan), guardados en DB "ficha_eval_tpls".
+ * "Rescatar de fichas" lee (solo lectura) las evaluaciones ya escritas en las fichas de los
+ * pacientes, agrupa los textos repetidos y deja que la clínica elija cuáles guardar como plantilla. */
+function fichaEvTplLoad() {
+  try { const v = window.DB && DB.get("ficha_eval_tpls"); if (Array.isArray(v)) return v; } catch (e) {}
+  return [];
+}
+function fichaEvTplSave(v) { try { window.DB && DB.set("ficha_eval_tpls", v); } catch (e) {} }
+function fichaEvCandidatos(k, tpls, excludeId) {
+  const norm = s => (s || "").toLowerCase().replace(/\s+/g, " ").trim();
+  const ya = new Set((tpls || []).map(t => norm(t.body)));
+  let pats = [];
+  try { const v = window.DB && DB.get("patients"); if (Array.isArray(v)) pats = v; } catch (e) {}
+  const map = new Map();
+  pats.forEach(p => {
+    const txt = ((p && p.clinica && p.clinica[k]) || "").trim();
+    if (txt.length < 12 || /^no refiere$/i.test(txt)) return;
+    const n = norm(txt); if (ya.has(n)) return;
+    const cur = map.get(n);
+    if (cur) cur.count++; else map.set(n, { id: "c" + map.size, body: txt, count: 1, pac: p.name || "" });
+  });
+  return { field: k, items: Array.from(map.values()).sort((a, b) => b.count - a.count || b.body.length - a.body.length) };
+}
+function FichaRescateModal({ T, data, tpls, onClose, onSave }) {
+  const k = data.field;
+  const [sel, setSel] = useState({}); // id → { name, body }
+  const [list, setList] = useState(tpls);
+  const lbl = k === "plan" ? "tratamientos recomendados" : "evaluación";
+  const toggle = it => setSel(prev => { const n = { ...prev }; if (n[it.id]) delete n[it.id]; else n[it.id] = { name: it.body.split("\n")[0].slice(0, 42), body: it.body }; return n; });
+  const patch = (id, kk, v) => setSel(prev => ({ ...prev, [id]: { ...prev[id], [kk]: v } }));
+  const nSel = Object.keys(sel).length;
+  const inp = { width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid " + T.line, background: T.bg, color: T.text, fontFamily: T.sans, fontSize: 12, outline: "none" };
+  function guardar() {
+    const nuevos = Object.values(sel).filter(s => (s.body || "").trim()).map((s, i) => ({ id: "ftpl_" + Date.now() + "_" + i, field: k, name: (s.name || "").trim() || "Plantilla", body: s.body.trim() }));
+    onSave(list.concat(nuevos), nuevos.length);
+  }
+  const propias = list.filter(t => (t.field || "evaluacion") === k);
+  return (
+    <div onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(0,0,0,.55)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+      <div style={{ width: "min(760px, 100%)", maxHeight: "88vh", overflowY: "auto", background: T.surface, border: "1px solid " + T.line, borderRadius: 12, padding: 22 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, marginBottom: 4 }}>
+          <div style={{ fontFamily: T.serif, fontSize: 21, color: T.text }}>Plantillas de {lbl}</div>
+          <button type="button" onClick={onClose} style={{ background: "none", border: "none", color: T.textMute, fontSize: 20, cursor: "pointer" }}>×</button>
+        </div>
+        <div style={{ fontFamily: T.sans, fontSize: 12, color: T.textMute, marginBottom: 16 }}>Textos de {lbl} ya escritos en las fichas de tus pacientes. Marca los que quieras convertir en plantilla; puedes editar el nombre y el texto (quita datos propios del paciente) antes de guardar.</div>
+
+        {propias.length > 0 && (
+          <div style={{ marginBottom: 18 }}>
+            <div style={{ fontFamily: T.sans, fontSize: 9, letterSpacing: ".14em", textTransform: "uppercase", color: T.textMute, marginBottom: 8 }}>Plantillas guardadas · {propias.length}</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {propias.map(t => (
+                <span key={t.id} title={t.body} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: T.sans, fontSize: 11.5, color: T.text, border: "1px solid " + T.line, borderRadius: 999, padding: "5px 6px 5px 12px" }}>
+                  {t.name}
+                  <button type="button" onClick={() => setList(list.filter(x => x.id !== t.id))} title="Eliminar plantilla" style={{ background: "none", border: "none", color: T.textMute, cursor: "pointer", fontSize: 14, lineHeight: 1 }}>×</button>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div style={{ fontFamily: T.sans, fontSize: 9, letterSpacing: ".14em", textTransform: "uppercase", color: T.textMute, marginBottom: 8 }}>Encontrados en fichas · {data.items.length}</div>
+        {data.items.length === 0 && <div style={{ fontFamily: T.sans, fontSize: 12, color: T.textFaint, padding: "14px", border: "1px dashed " + T.line, borderRadius: 8 }}>No hay textos de {lbl} nuevos en las fichas (o ya están todos guardados como plantilla).</div>}
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {data.items.map(it => {
+            const s = sel[it.id];
+            return (
+              <div key={it.id} style={{ border: "1px solid " + (s ? T.accent : T.line), borderRadius: 8, padding: "10px 12px", background: s ? (T.accentSoft || "rgba(84,112,127,.08)") : T.bg }}>
+                <label style={{ display: "flex", gap: 10, alignItems: "flex-start", cursor: "pointer" }}>
+                  <input type="checkbox" checked={!!s} onChange={() => toggle(it)} style={{ marginTop: 3 }} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontFamily: T.sans, fontSize: 10.5, color: T.textMute, marginBottom: 4 }}>{it.count > 1 ? "Usado en " + it.count + " fichas" : "1 ficha"}</div>
+                    {!s && <div style={{ fontFamily: T.sans, fontSize: 12, color: T.text, whiteSpace: "pre-wrap", maxHeight: 64, overflow: "hidden" }}>{it.body}</div>}
+                  </div>
+                </label>
+                {s && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8, paddingLeft: 24 }}>
+                    <input value={s.name} onChange={e => patch(it.id, "name", e.target.value)} placeholder="Nombre de la plantilla" style={inp} />
+                    <textarea value={s.body} onChange={e => patch(it.id, "body", e.target.value)} rows={4} style={{ ...inp, resize: "vertical" }} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18, position: "sticky", bottom: -22, background: T.surface, padding: "12px 0 0" }}>
+          <AdBtn T={T} small onClick={onClose}>Cancelar</AdBtn>
+          <AdBtn T={T} small primary onClick={guardar}>{nSel ? "Guardar " + nSel + " plantilla" + (nSel === 1 ? "" : "s") : "Guardar cambios"}</AdBtn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function FichaClinicaForm({ T, patient, updatePatient }) {
   const [f, setF] = useState(patient.clinica || {});
   const [saved, setSaved] = useState(false);
@@ -3376,6 +3471,19 @@ function FichaClinicaForm({ T, patient, updatePatient }) {
   const dictRef = useRef(null);
   const [recField, setRecField] = useState(null);
   useEffect(() => { setF(patient.clinica || {}); setSaved(false); }, [patient.id]);
+  // Textos predeterminados (plantillas) de "Evaluación y plan", igual que en el registro de procedimientos.
+  const [evTpls, setEvTpls] = useState(fichaEvTplLoad);
+  const [rescate, setRescate] = useState(null); // modal "Rescatar de fichas": lista de candidatos o null
+  function evTplApply(k, body) { setF(prev => ({ ...prev, [k]: prev[k] && prev[k].trim() ? prev[k].replace(/\s*$/, "") + "\n\n" + body : body })); setSaved(false); }
+  async function evTplGuardar(k) {
+    const txt = (f[k] || "").trim();
+    if (!txt) { window.jcmToast && window.jcmToast("Escribe el texto antes de guardarlo como plantilla.", "info"); return; }
+    const nombre = await (window.jcmPrompt ? window.jcmPrompt("Nombre de la plantilla:", "") : Promise.resolve(window.prompt("Nombre de la plantilla:")));
+    if (!nombre || !nombre.trim()) return;
+    const next = evTpls.concat([{ id: "ftpl_" + Date.now(), field: k, name: nombre.trim(), body: txt }]);
+    setEvTpls(next); fichaEvTplSave(next);
+    try { window.jcmToast && window.jcmToast("Plantilla guardada.", "ok"); } catch (e) {}
+  }
   const SRDICT = (typeof window !== "undefined") && (window.SpeechRecognition || window.webkitSpeechRecognition);
   function dictar(k) {
     if (!SRDICT) { window.jcmToast && window.jcmToast("Tu navegador no permite dictado por voz. Usa Chrome/Edge o escribe.", "info"); return; }
@@ -3593,10 +3701,19 @@ function FichaClinicaForm({ T, patient, updatePatient }) {
             <div key={k} style={{ marginBottom: 12 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
                 <span style={{ ...lbl, marginBottom: 0 }}>{label}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                <select value="" onChange={e => { const t = evTpls.find(x => x.id === e.target.value); if (t) evTplApply(k, t.body); e.target.value = ""; }} title="Insertar un texto predeterminado"
+                  style={{ fontFamily: T.sans, fontSize: 10.5, padding: "5px 8px", borderRadius: 999, border: "1px solid " + T.line, background: T.surface, color: T.textMute, outline: "none", maxWidth: 190 }}>
+                  <option value="">Insertar plantilla…</option>
+                  {evTpls.filter(t => (t.field || "evaluacion") === k).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+                <button type="button" onClick={() => evTplGuardar(k)} title="Guardar este texto como plantilla" style={{ fontFamily: T.sans, fontSize: 10.5, fontWeight: 600, padding: "5px 11px", borderRadius: 999, cursor: "pointer", border: "1px solid " + T.line, background: "transparent", color: T.accent }}>Guardar plantilla</button>
+                <button type="button" onClick={() => setRescate(fichaEvCandidatos(k, evTpls, patient.id))} title="Ver evaluaciones ya escritas en otras fichas y convertirlas en plantillas" style={{ fontFamily: T.sans, fontSize: 10.5, fontWeight: 600, padding: "5px 11px", borderRadius: 999, cursor: "pointer", border: "1px solid " + T.line, background: "transparent", color: T.textMute }}>Rescatar de fichas</button>
                 <button type="button" onClick={() => dictar(k)} title={grabando ? "Detener dictado" : "Dictar por voz"} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: T.sans, fontSize: 10.5, fontWeight: 600, padding: "5px 11px", borderRadius: 999, cursor: "pointer", border: "1px solid " + (grabando ? "#C0285A" : T.line), background: grabando ? "#C0285A" : "transparent", color: grabando ? "#fff" : T.textMute }}>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
                   {grabando ? "Detener" : "Dictar"}
                 </button>
+                </div>
               </div>
               <textarea value={f[k] || ""} onChange={onCh} rows={3} placeholder={isPlan ? (_dental ? "Ej: obturación 3.6, endodoncia 2.6, destartraje…" : 'Ej: 20u frontal, 10u procerus… escribe "Total U:" y se suma solo') : "Escribe o dicta la evaluación…"} style={inp({ resize: "vertical" })} />
               {isPlan && totalU > 0 && <span style={{ display: "inline-block", marginTop: 7, fontFamily: T.sans, fontSize: 11, fontWeight: 500, color: T.accent, background: T.accentSoft || "rgba(84,112,127,.12)", border: "1px solid " + (T.accent + "44"), borderRadius: 999, padding: "4px 11px" }}>Σ Total detectado: {totalU} U</span>}
@@ -3604,6 +3721,7 @@ function FichaClinicaForm({ T, patient, updatePatient }) {
           );
         })}
       </>), showEval, setShowEval)}
+      {rescate && <FichaRescateModal T={T} data={rescate} tpls={evTpls} onClose={() => setRescate(null)} onSave={(next, n) => { setEvTpls(next); fichaEvTplSave(next); setRescate(null); try { window.jcmToast && window.jcmToast(n ? n + " plantilla" + (n === 1 ? "" : "s") + " guardada" + (n === 1 ? "" : "s") + "." : "Plantillas actualizadas.", "ok"); } catch (e) {} }} />}
       </>}
       {/* Historial · timeline con versionado (Área 5) */}
       {(patient.history && patient.history.length > 0) && (

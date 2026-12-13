@@ -2820,6 +2820,67 @@ function calcIMC(peso, talla) {
   }
   return { v: imc.toFixed(1), cat, col };
 }
+function fichaEvTplLoad() {
+  try {
+    const v = window.DB && DB.get("ficha_eval_tpls");
+    if (Array.isArray(v)) return v;
+  } catch (e) {
+  }
+  return [];
+}
+function fichaEvTplSave(v) {
+  try {
+    window.DB && DB.set("ficha_eval_tpls", v);
+  } catch (e) {
+  }
+}
+function fichaEvCandidatos(k, tpls, excludeId) {
+  const norm = (s) => (s || "").toLowerCase().replace(/\s+/g, " ").trim();
+  const ya = new Set((tpls || []).map((t) => norm(t.body)));
+  let pats = [];
+  try {
+    const v = window.DB && DB.get("patients");
+    if (Array.isArray(v)) pats = v;
+  } catch (e) {
+  }
+  const map = /* @__PURE__ */ new Map();
+  pats.forEach((p) => {
+    const txt = (p && p.clinica && p.clinica[k] || "").trim();
+    if (txt.length < 12 || /^no refiere$/i.test(txt)) return;
+    const n = norm(txt);
+    if (ya.has(n)) return;
+    const cur = map.get(n);
+    if (cur) cur.count++;
+    else map.set(n, { id: "c" + map.size, body: txt, count: 1, pac: p.name || "" });
+  });
+  return { field: k, items: Array.from(map.values()).sort((a, b) => b.count - a.count || b.body.length - a.body.length) };
+}
+function FichaRescateModal({ T, data, tpls, onClose, onSave }) {
+  const k = data.field;
+  const [sel, setSel] = useState({});
+  const [list, setList] = useState(tpls);
+  const lbl = k === "plan" ? "tratamientos recomendados" : "evaluaci\xF3n";
+  const toggle = (it) => setSel((prev) => {
+    const n = { ...prev };
+    if (n[it.id]) delete n[it.id];
+    else n[it.id] = { name: it.body.split("\n")[0].slice(0, 42), body: it.body };
+    return n;
+  });
+  const patch = (id, kk, v) => setSel((prev) => ({ ...prev, [id]: { ...prev[id], [kk]: v } }));
+  const nSel = Object.keys(sel).length;
+  const inp = { width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid " + T.line, background: T.bg, color: T.text, fontFamily: T.sans, fontSize: 12, outline: "none" };
+  function guardar() {
+    const nuevos = Object.values(sel).filter((s) => (s.body || "").trim()).map((s, i) => ({ id: "ftpl_" + Date.now() + "_" + i, field: k, name: (s.name || "").trim() || "Plantilla", body: s.body.trim() }));
+    onSave(list.concat(nuevos), nuevos.length);
+  }
+  const propias = list.filter((t) => (t.field || "evaluacion") === k);
+  return /* @__PURE__ */ React.createElement("div", { onMouseDown: (e) => {
+    if (e.target === e.currentTarget) onClose();
+  }, style: { position: "fixed", inset: 0, zIndex: 80, background: "rgba(0,0,0,.55)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 } }, /* @__PURE__ */ React.createElement("div", { style: { width: "min(760px, 100%)", maxHeight: "88vh", overflowY: "auto", background: T.surface, border: "1px solid " + T.line, borderRadius: 12, padding: 22 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, marginBottom: 4 } }, /* @__PURE__ */ React.createElement("div", { style: { fontFamily: T.serif, fontSize: 21, color: T.text } }, "Plantillas de ", lbl), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onClose, style: { background: "none", border: "none", color: T.textMute, fontSize: 20, cursor: "pointer" } }, "\xD7")), /* @__PURE__ */ React.createElement("div", { style: { fontFamily: T.sans, fontSize: 12, color: T.textMute, marginBottom: 16 } }, "Textos de ", lbl, " ya escritos en las fichas de tus pacientes. Marca los que quieras convertir en plantilla; puedes editar el nombre y el texto (quita datos propios del paciente) antes de guardar."), propias.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 18 } }, /* @__PURE__ */ React.createElement("div", { style: { fontFamily: T.sans, fontSize: 9, letterSpacing: ".14em", textTransform: "uppercase", color: T.textMute, marginBottom: 8 } }, "Plantillas guardadas \xB7 ", propias.length), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 6 } }, propias.map((t) => /* @__PURE__ */ React.createElement("span", { key: t.id, title: t.body, style: { display: "inline-flex", alignItems: "center", gap: 6, fontFamily: T.sans, fontSize: 11.5, color: T.text, border: "1px solid " + T.line, borderRadius: 999, padding: "5px 6px 5px 12px" } }, t.name, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setList(list.filter((x) => x.id !== t.id)), title: "Eliminar plantilla", style: { background: "none", border: "none", color: T.textMute, cursor: "pointer", fontSize: 14, lineHeight: 1 } }, "\xD7"))))), /* @__PURE__ */ React.createElement("div", { style: { fontFamily: T.sans, fontSize: 9, letterSpacing: ".14em", textTransform: "uppercase", color: T.textMute, marginBottom: 8 } }, "Encontrados en fichas \xB7 ", data.items.length), data.items.length === 0 && /* @__PURE__ */ React.createElement("div", { style: { fontFamily: T.sans, fontSize: 12, color: T.textFaint, padding: "14px", border: "1px dashed " + T.line, borderRadius: 8 } }, "No hay textos de ", lbl, " nuevos en las fichas (o ya est\xE1n todos guardados como plantilla)."), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, data.items.map((it) => {
+    const s = sel[it.id];
+    return /* @__PURE__ */ React.createElement("div", { key: it.id, style: { border: "1px solid " + (s ? T.accent : T.line), borderRadius: 8, padding: "10px 12px", background: s ? T.accentSoft || "rgba(84,112,127,.08)" : T.bg } }, /* @__PURE__ */ React.createElement("label", { style: { display: "flex", gap: 10, alignItems: "flex-start", cursor: "pointer" } }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: !!s, onChange: () => toggle(it), style: { marginTop: 3 } }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontFamily: T.sans, fontSize: 10.5, color: T.textMute, marginBottom: 4 } }, it.count > 1 ? "Usado en " + it.count + " fichas" : "1 ficha"), !s && /* @__PURE__ */ React.createElement("div", { style: { fontFamily: T.sans, fontSize: 12, color: T.text, whiteSpace: "pre-wrap", maxHeight: 64, overflow: "hidden" } }, it.body))), s && /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 6, marginTop: 8, paddingLeft: 24 } }, /* @__PURE__ */ React.createElement("input", { value: s.name, onChange: (e) => patch(it.id, "name", e.target.value), placeholder: "Nombre de la plantilla", style: inp }), /* @__PURE__ */ React.createElement("textarea", { value: s.body, onChange: (e) => patch(it.id, "body", e.target.value), rows: 4, style: { ...inp, resize: "vertical" } })));
+  })), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18, position: "sticky", bottom: -22, background: T.surface, padding: "12px 0 0" } }, /* @__PURE__ */ React.createElement(AdBtn, { T, small: true, onClick: onClose }, "Cancelar"), /* @__PURE__ */ React.createElement(AdBtn, { T, small: true, primary: true, onClick: guardar }, nSel ? "Guardar " + nSel + " plantilla" + (nSel === 1 ? "" : "s") : "Guardar cambios"))));
+}
 function FichaClinicaForm({ T, patient, updatePatient }) {
   const [f, setF] = useState(patient.clinica || {});
   const [saved, setSaved] = useState(false);
@@ -2834,6 +2895,28 @@ function FichaClinicaForm({ T, patient, updatePatient }) {
     setF(patient.clinica || {});
     setSaved(false);
   }, [patient.id]);
+  const [evTpls, setEvTpls] = useState(fichaEvTplLoad);
+  const [rescate, setRescate] = useState(null);
+  function evTplApply(k, body) {
+    setF((prev) => ({ ...prev, [k]: prev[k] && prev[k].trim() ? prev[k].replace(/\s*$/, "") + "\n\n" + body : body }));
+    setSaved(false);
+  }
+  async function evTplGuardar(k) {
+    const txt = (f[k] || "").trim();
+    if (!txt) {
+      window.jcmToast && window.jcmToast("Escribe el texto antes de guardarlo como plantilla.", "info");
+      return;
+    }
+    const nombre = await (window.jcmPrompt ? window.jcmPrompt("Nombre de la plantilla:", "") : Promise.resolve(window.prompt("Nombre de la plantilla:")));
+    if (!nombre || !nombre.trim()) return;
+    const next = evTpls.concat([{ id: "ftpl_" + Date.now(), field: k, name: nombre.trim(), body: txt }]);
+    setEvTpls(next);
+    fichaEvTplSave(next);
+    try {
+      window.jcmToast && window.jcmToast("Plantilla guardada.", "ok");
+    } catch (e) {
+    }
+  }
   const SRDICT = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
   function dictar(k) {
     if (!SRDICT) {
@@ -2947,8 +3030,30 @@ function FichaClinicaForm({ T, patient, updatePatient }) {
       setVal(k, v);
     } : (e) => setVal(k, e.target.value);
     const grabando = recField === k;
-    return /* @__PURE__ */ React.createElement("div", { key: k, style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 } }, /* @__PURE__ */ React.createElement("span", { style: { ...lbl, marginBottom: 0 } }, label), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => dictar(k), title: grabando ? "Detener dictado" : "Dictar por voz", style: { display: "inline-flex", alignItems: "center", gap: 6, fontFamily: T.sans, fontSize: 10.5, fontWeight: 600, padding: "5px 11px", borderRadius: 999, cursor: "pointer", border: "1px solid " + (grabando ? "#C0285A" : T.line), background: grabando ? "#C0285A" : "transparent", color: grabando ? "#fff" : T.textMute } }, /* @__PURE__ */ React.createElement("svg", { width: "12", height: "12", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8" }, /* @__PURE__ */ React.createElement("path", { d: "M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" }), /* @__PURE__ */ React.createElement("path", { d: "M5 11a7 7 0 0 0 14 0M12 18v3" })), grabando ? "Detener" : "Dictar")), /* @__PURE__ */ React.createElement("textarea", { value: f[k] || "", onChange: onCh, rows: 3, placeholder: isPlan ? _dental ? "Ej: obturaci\xF3n 3.6, endodoncia 2.6, destartraje\u2026" : 'Ej: 20u frontal, 10u procerus\u2026 escribe "Total U:" y se suma solo' : "Escribe o dicta la evaluaci\xF3n\u2026", style: inp({ resize: "vertical" }) }), isPlan && totalU > 0 && /* @__PURE__ */ React.createElement("span", { style: { display: "inline-block", marginTop: 7, fontFamily: T.sans, fontSize: 11, fontWeight: 500, color: T.accent, background: T.accentSoft || "rgba(84,112,127,.12)", border: "1px solid " + (T.accent + "44"), borderRadius: 999, padding: "4px 11px" } }, "\u03A3 Total detectado: ", totalU, " U"));
-  })), showEval, setShowEval)), patient.history && patient.history.length > 0 && /* @__PURE__ */ React.createElement("div", { style: card }, /* @__PURE__ */ React.createElement("div", { style: head }, "Historial de la ficha \xB7 ", patient.history.length, " sesi\xF3n", patient.history.length === 1 ? "" : "es"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column" } }, patient.history.map((h, i) => {
+    return /* @__PURE__ */ React.createElement("div", { key: k, style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 } }, /* @__PURE__ */ React.createElement("span", { style: { ...lbl, marginBottom: 0 } }, label), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" } }, /* @__PURE__ */ React.createElement(
+      "select",
+      {
+        value: "",
+        onChange: (e) => {
+          const t = evTpls.find((x) => x.id === e.target.value);
+          if (t) evTplApply(k, t.body);
+          e.target.value = "";
+        },
+        title: "Insertar un texto predeterminado",
+        style: { fontFamily: T.sans, fontSize: 10.5, padding: "5px 8px", borderRadius: 999, border: "1px solid " + T.line, background: T.surface, color: T.textMute, outline: "none", maxWidth: 190 }
+      },
+      /* @__PURE__ */ React.createElement("option", { value: "" }, "Insertar plantilla\u2026"),
+      evTpls.filter((t) => (t.field || "evaluacion") === k).map((t) => /* @__PURE__ */ React.createElement("option", { key: t.id, value: t.id }, t.name))
+    ), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => evTplGuardar(k), title: "Guardar este texto como plantilla", style: { fontFamily: T.sans, fontSize: 10.5, fontWeight: 600, padding: "5px 11px", borderRadius: 999, cursor: "pointer", border: "1px solid " + T.line, background: "transparent", color: T.accent } }, "Guardar plantilla"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setRescate(fichaEvCandidatos(k, evTpls, patient.id)), title: "Ver evaluaciones ya escritas en otras fichas y convertirlas en plantillas", style: { fontFamily: T.sans, fontSize: 10.5, fontWeight: 600, padding: "5px 11px", borderRadius: 999, cursor: "pointer", border: "1px solid " + T.line, background: "transparent", color: T.textMute } }, "Rescatar de fichas"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => dictar(k), title: grabando ? "Detener dictado" : "Dictar por voz", style: { display: "inline-flex", alignItems: "center", gap: 6, fontFamily: T.sans, fontSize: 10.5, fontWeight: 600, padding: "5px 11px", borderRadius: 999, cursor: "pointer", border: "1px solid " + (grabando ? "#C0285A" : T.line), background: grabando ? "#C0285A" : "transparent", color: grabando ? "#fff" : T.textMute } }, /* @__PURE__ */ React.createElement("svg", { width: "12", height: "12", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8" }, /* @__PURE__ */ React.createElement("path", { d: "M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" }), /* @__PURE__ */ React.createElement("path", { d: "M5 11a7 7 0 0 0 14 0M12 18v3" })), grabando ? "Detener" : "Dictar"))), /* @__PURE__ */ React.createElement("textarea", { value: f[k] || "", onChange: onCh, rows: 3, placeholder: isPlan ? _dental ? "Ej: obturaci\xF3n 3.6, endodoncia 2.6, destartraje\u2026" : 'Ej: 20u frontal, 10u procerus\u2026 escribe "Total U:" y se suma solo' : "Escribe o dicta la evaluaci\xF3n\u2026", style: inp({ resize: "vertical" }) }), isPlan && totalU > 0 && /* @__PURE__ */ React.createElement("span", { style: { display: "inline-block", marginTop: 7, fontFamily: T.sans, fontSize: 11, fontWeight: 500, color: T.accent, background: T.accentSoft || "rgba(84,112,127,.12)", border: "1px solid " + (T.accent + "44"), borderRadius: 999, padding: "4px 11px" } }, "\u03A3 Total detectado: ", totalU, " U"));
+  })), showEval, setShowEval), rescate && /* @__PURE__ */ React.createElement(FichaRescateModal, { T, data: rescate, tpls: evTpls, onClose: () => setRescate(null), onSave: (next, n) => {
+    setEvTpls(next);
+    fichaEvTplSave(next);
+    setRescate(null);
+    try {
+      window.jcmToast && window.jcmToast(n ? n + " plantilla" + (n === 1 ? "" : "s") + " guardada" + (n === 1 ? "" : "s") + "." : "Plantillas actualizadas.", "ok");
+    } catch (e) {
+    }
+  } })), patient.history && patient.history.length > 0 && /* @__PURE__ */ React.createElement("div", { style: card }, /* @__PURE__ */ React.createElement("div", { style: head }, "Historial de la ficha \xB7 ", patient.history.length, " sesi\xF3n", patient.history.length === 1 ? "" : "es"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column" } }, patient.history.map((h, i) => {
     const ver = patient.history.length - i;
     const last = i === patient.history.length - 1;
     return /* @__PURE__ */ React.createElement("div", { key: h.id || i, style: { position: "relative", paddingLeft: 24, paddingBottom: last ? 0 : 16 } }, /* @__PURE__ */ React.createElement("span", { style: { position: "absolute", left: 0, top: 3, width: 11, height: 11, borderRadius: "50%", background: T.accent, border: "2px solid " + T.surface } }), !last && /* @__PURE__ */ React.createElement("span", { style: { position: "absolute", left: 5, top: 14, bottom: 0, width: 1.5, background: T.line } }), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("span", { style: { fontFamily: T.sans, fontSize: 9, fontWeight: 600, letterSpacing: ".06em", color: T.accent, background: T.accentSoft || "rgba(84,112,127,.12)", borderRadius: 999, padding: "2px 8px" } }, "v", ver), /* @__PURE__ */ React.createElement("span", { style: { fontFamily: T.sans, fontSize: 13, fontWeight: 500, color: T.text } }, h.proc || "Sesi\xF3n"), h.cobro > 0 && /* @__PURE__ */ React.createElement("span", { style: { fontFamily: T.sans, fontSize: 11, color: "#1F8A5B" } }, window.JCDATA ? window.JCDATA.fmt(h.cobro) : "$" + h.cobro)), /* @__PURE__ */ React.createElement("div", { style: { fontFamily: T.sans, fontSize: 10.5, color: T.textMute, marginTop: 2 } }, h.date || "", h.prof ? " \xB7 " + h.prof : ""));
