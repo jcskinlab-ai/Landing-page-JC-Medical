@@ -506,7 +506,7 @@ function recitaFor(p) {
   } else {
     fam = "rino";
     umbral = _rcMeses("recita_meses_rino", 10);
-    precio = 0;
+    precio = jcmProcPrice(lastAh && (lastAh.proc || lastAh.title) || tag) || 0;
     motivo = "Rinomodelaci\xF3n \xB7 mantenci\xF3n a " + umbral + " meses";
     msg = "ya es buen momento para evaluar y renovar tu rinomodelaci\xF3n y mantener tu resultado";
     refTs = lastAh ? _recitaTs(lastAh.date || lastAh.fecha) : _recitaTs(p.lastVisit);

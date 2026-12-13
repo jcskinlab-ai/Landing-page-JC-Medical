@@ -446,7 +446,10 @@ function recitaFor(p) {
     msg = "tu siguiente sesión de Sculptra potencia y prolonga tu colágeno (vas en la sesión " + (ses + 1) + " de 3)";
     refTs = lastScu ? _recitaTs(lastScu.date || lastScu.fecha) : _recitaTs(p.lastVisit);
   } else {
-    fam = "rino"; umbral = _rcMeses("recita_meses_rino", 10); precio = 0; // sin precio definido → el WhatsApp no muestra valor
+    fam = "rino"; umbral = _rcMeses("recita_meses_rino", 10);
+    // Precio desde el catálogo de servicios de la clínica (o la tabla base). Si no se encuentra,
+    // queda en 0 y el WhatsApp no muestra valor (nunca inventamos un precio).
+    precio = jcmProcPrice((lastAh && (lastAh.proc || lastAh.title)) || tag) || 0;
     motivo = "Rinomodelación · mantención a " + umbral + " meses";
     msg = "ya es buen momento para evaluar y renovar tu rinomodelación y mantener tu resultado";
     refTs = lastAh ? _recitaTs(lastAh.date || lastAh.fecha) : _recitaTs(p.lastVisit);
