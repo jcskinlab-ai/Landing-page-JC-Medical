@@ -5348,6 +5348,9 @@ function loadPatientsFull() {
 // el índice "patients" SIN historial inline. No pierde nada y mantiene el índice liviano.
 function savePatientsLight(list) {
   var DB = window.DB; if (!DB) return list;
+  // Freno (13-dic-2026): una lista vacía casi siempre es una copia local rota (navegador lleno),
+  // no una decisión de la clínica. Nunca se guarda: subirla vaciaba los pacientes de la nube.
+  if (!Array.isArray(list) || list.length === 0) return list;
   var light = (list || []).map(function (p) {
     if (!p || p.id == null) return p;
     if (Array.isArray(p.history)) {

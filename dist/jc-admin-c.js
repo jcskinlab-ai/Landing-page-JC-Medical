@@ -4361,6 +4361,7 @@ function loadPatientsFull() {
 function savePatientsLight(list) {
   var DB2 = window.DB;
   if (!DB2) return list;
+  if (!Array.isArray(list) || list.length === 0) return list;
   var light = (list || []).map(function(p) {
     if (!p || p.id == null) return p;
     if (Array.isArray(p.history)) {

@@ -246,6 +246,8 @@
   // cita, el segundo en subir borra la cita del primero, sin aviso. Estas claves se suben ahora
   // dentro de una transacción que fusiona la lista remota con la local, elemento por elemento.
   var MERGE_BY_ID = { appointments: 1, patients: 1, cash_moves: 1, cash: 1, inv_items: 1, inventory: 1, crm_leads: 1, lab_orders: 1, users: 1 };
+  // Listas que nunca pueden perder más de la mitad de sus registros en una sola subida.
+  var BULK_GUARD = { patients: 1, appointments: 1 };
   function idOf(o) { return (o && o.id != null) ? String(o.id) : null; }
   // Ids que tenía la lista la última vez que equipo y nube estaban de acuerdo. Sirve para
   // distinguir "esto lo agregó el otro equipo" de "esto lo borré yo" — sin esa referencia, una
@@ -358,6 +360,16 @@
             var remoto = null;
             try { var d = doc.exists ? doc.data() : null; remoto = (d && d.v != null) ? JSON.parse(d.v) : null; } catch (e2) { remoto = null; }
             var fusion = Array.isArray(remoto) ? mergeById(v, remoto, baseIds(k)) : v;
+            // FRENO DE SEGURIDAD (13-dic-2026): un equipo cuya copia local quedó vacía (navegador
+            // lleno: la "base" se guardó pero la lista no) subía [] y la fusión lo leía como "yo
+            // borré todo" → vació los pacientes de la nube. Nunca se acepta una subida que deje
+            // la lista en la nube con menos de la mitad de sus registros (pacientes/citas): se
+            // aborta, no se toca la nube y este equipo vuelve a bajar lo real.
+            if (BULK_GUARD[k] && Array.isArray(remoto) && remoto.length >= 5 && fusion.length < remoto.length * 0.5) {
+              var errBulk = new Error('bulk-delete-blocked'); errBulk.code = 'bulk-delete-blocked';
+              try { console.warn('[JCSAAS] Subida bloqueada de "' + k + '": dejaría ' + fusion.length + ' de ' + remoto.length + ' registros.'); } catch (e4) {}
+              throw errBulk;
+            }
             tx.set(ref, { v: JSON.stringify(fusion), _ts: Date.now() });
             return fusion;
           });
@@ -419,6 +431,22 @@
         noop(e);
         var code = (e && e.code) || 'unknown';
         syncErrors[k] = { code: code, at: Date.now() };
+        // Subida masiva bloqueada: la copia de ESTE equipo es la equivocada (vacía/incompleta).
+        // No se reintenta ni se protege: se suelta y se baja lo que hay en la nube.
+        if (code === 'bulk-delete-blocked') {
+          if (pendingPush[k] === snapshot) { delete pendingPush[k]; setDirty(k, false); }
+          try {
+            ref.get().then(function (doc) {
+              var d = doc.exists ? doc.data() : null; if (!d || d.v == null) return;
+              var val = JSON.parse(d.v);
+              applyingRemote = true;
+              var okR = setLocalSeguro(nsKey(k), JSON.stringify(val));
+              applyingRemote = false;
+              if (okR) { baseSave(k, val); emit('jcsaas:data', {}); if (k === 'appointments') emit('jcm:appts', {}); }
+            }).catch(noop);
+          } catch (e5) { applyingRemote = false; noop(e5); }
+          return;
+        }
         // La data sigue a salvo en localStorage y protegida de sobrescritura. Reintentamos.
         if (attempt < 5) {
           setTimeout(function () { if (pendingPush[k] === snapshot) intentarPush(k, v, attempt + 1); }, Math.min(2000 * (attempt + 1), 15000));
