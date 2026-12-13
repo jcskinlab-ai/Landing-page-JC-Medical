@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Cormorant+Garamond:ital,wght@0,400;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root{--bg:#F5F2EC;--surface:#fff;--surface2:#FBF9F5;--ink:#1A1A14;--mute:#5C5A50;--faint:#8A8674;--line:rgba(20,20,15,.12);--accent:#54707F;--accent-deep:#3f5663;--ok:#1F8A5B;--danger:#C0285A;--ease:cubic-bezier(.22,1,.36,1)}
+  :root{--bg:#F5F2EC;--surface:#fff;--surface2:#FBF9F5;--ink:#1A1A14;--mute:#5C5A50;--faint:#686454;--line:rgba(20,20,15,.12);--accent:#466070;--accent-deep:#3f5663;--ok:#187548;--danger:#C0285A;--ease:cubic-bezier(.22,1,.36,1)}
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Jost',sans-serif;background:var(--bg);color:var(--ink);min-height:100dvh;padding:32px 20px 96px;-webkit-tap-highlight-color:transparent}
   .wrap{width:100%;max-width:680px;margin:0 auto}
@@ -123,15 +123,15 @@
   .bar{flex:1;max-width:140px;height:4px;border-radius:999px;background:var(--line);overflow:hidden}
   .bar i{display:block;height:100%;background:var(--accent);transition:width .35s var(--ease)}
   .ok-box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:40px 24px;text-align:center;box-shadow:0 16px 46px -28px rgba(40,38,30,.35)}
-  .ok-ic{width:60px;height:60px;border-radius:50%;background:rgba(31,138,91,.12);display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+  .ok-ic{width:60px;height:60px;border-radius:50%;background:rgba(24,117,72,.12);display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
   .ok-box h2{font-family:'Marcellus';font-weight:400;font-size:25px;color:var(--ink)}
   .ok-sub{color:var(--mute);font-size:13px;margin-top:8px;line-height:1.6}
-  .ok-data{background:rgba(31,138,91,.07);border:1px solid rgba(31,138,91,.25);border-radius:12px;padding:14px 16px;margin-top:18px;text-align:left}
-  .ok-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:6px 0;border-bottom:1px solid rgba(31,138,91,.15);font-size:13px}
+  .ok-data{background:rgba(24,117,72,.07);border:1px solid rgba(24,117,72,.25);border-radius:12px;padding:14px 16px;margin-top:18px;text-align:left}
+  .ok-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:6px 0;border-bottom:1px solid rgba(24,117,72,.15);font-size:13px}
   .ok-row:last-child{border-bottom:none}
   .ok-row .k{color:var(--mute);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;flex-shrink:0;padding-top:2px}
   .ok-row .v{font-weight:500;color:var(--ink);text-align:right;line-height:1.5}
-  .wa-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:16px;padding:16px;background:#1F8A5B;color:#fff;border:none;border-radius:13px;font-family:'Jost';font-size:15px;font-weight:600;cursor:pointer;text-decoration:none;transition:opacity .15s}
+  .wa-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:16px;padding:16px;background:#187548;color:#fff;border:none;border-radius:13px;font-family:'Jost';font-size:15px;font-weight:600;cursor:pointer;text-decoration:none;transition:opacity .15s}
   .wa-btn:active{opacity:.85}
   .link-btn{margin-top:12px;width:100%;padding:12px;border:1px solid var(--line);border-radius:11px;background:transparent;font-family:'Jost';font-size:13px;color:var(--mute);cursor:pointer}
   .hide{display:none!important}
@@ -152,7 +152,7 @@
 <body>
 <div class="wrap">
   <div class="badge">
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#54707F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#466070" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>
     </svg>
   </div>
@@ -223,9 +223,9 @@
 
       <!-- Datos bancarios para transferencia — los configura cada clínica en su panel (no van en el código) -->
       <div id="pago-box" style="background:rgba(84,112,127,.05);border:1px solid rgba(84,112,127,.3);border-radius:14px;padding:18px 18px 14px;margin-top:14px;display:none">
-        <div style="font-family:'Marcellus';font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:#54707F;margin-bottom:12px">Pago por transferencia</div>
+        <div style="font-family:'Marcellus';font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:#466070;margin-bottom:12px">Pago por transferencia</div>
         <div id="pago-rows" style="display:grid;gap:7px"></div>
-        <div style="margin-top:12px;font-size:11.5px;color:#8A8674;line-height:1.6">Realiza la transferencia por el valor del tratamiento e incluye tu nombre como referencia. Luego toca el botón de abajo para enviarnos el comprobante.</div>
+        <div style="margin-top:12px;font-size:12.5px;color:#686454;line-height:1.6">Realiza la transferencia por el valor del tratamiento e incluye tu nombre como referencia. Luego toca el botón de abajo para enviarnos el comprobante.</div>
       </div>
       <div id="pago-fallback" style="background:rgba(84,112,127,.05);border:1px solid rgba(84,112,127,.3);border-radius:14px;padding:16px 18px;margin-top:14px;font-size:12.5px;color:#5C5A50;line-height:1.6;display:none">Al confirmar, te enviaremos los <b>datos de transferencia</b> por WhatsApp para coordinar el pago.</div>
 
@@ -242,7 +242,7 @@
   <div id="done" class="hide">
     <div class="ok-box">
       <div class="ok-ic">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1F8A5B" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#187548" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>
       </div>
       <h2>¡Casi listo!</h2>
       <p class="ok-sub">Toca el botón para enviarnos tu comprobante de transferencia por WhatsApp. Revisaremos el pago y <strong>confirmaremos tu hora en máximo 15 minutos</strong>.</p>
@@ -252,8 +252,8 @@
         Enviar comprobante por WhatsApp
       </a>
       <!-- Después de tocar WA: mostrar mensaje de espera -->
-      <div id="espera-msg" class="hide" style="margin-top:14px;background:rgba(31,138,91,.07);border:1px solid rgba(31,138,91,.25);border-radius:12px;padding:14px 16px;text-align:left">
-        <div style="font-size:13px;font-weight:600;color:#1F8A5B;margin-bottom:4px">✓ Comprobante enviado</div>
+      <div id="espera-msg" class="hide" style="margin-top:14px;background:rgba(24,117,72,.07);border:1px solid rgba(24,117,72,.25);border-radius:12px;padding:14px 16px;text-align:left">
+        <div style="font-size:13px;font-weight:600;color:#187548;margin-bottom:4px">✓ Comprobante enviado</div>
         <div style="font-size:12.5px;color:#5C5A50;line-height:1.6">Estamos revisando tu transferencia. <strong>Te confirmaremos por WhatsApp en máximo 15 minutos.</strong></div>
       </div>
       <button class="link-btn" onclick="reinit()">Agendar otra cita</button>
@@ -274,7 +274,7 @@
       <p style="font-size:13px;color:var(--mute);line-height:1.5">Por agendar hoy, tu próximo tratamiento tiene <strong>15% de descuento</strong>.</p>
     </div>
     <div style="margin-bottom:18px">
-      <label style="display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-bottom:8px">Elige el procedimiento</label>
+      <label style="display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-bottom:8px">Elige el procedimiento</label>
       <select id="upsell-sel" onchange="upsellUpdatePrice()" style="width:100%;font-family:'Jost';font-size:14px;padding:14px 13px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--ink);outline:none"></select>
     </div>
     <div id="upsell-price-row" class="hide" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;padding:12px 15px;background:var(--surface2);border-radius:10px;border:1px solid var(--line)">
@@ -282,7 +282,7 @@
         <div id="upsell-original" style="font-size:11.5px;color:var(--faint);text-decoration:line-through"></div>
         <div id="upsell-discounted" style="font-family:'Marcellus';font-size:19px;color:var(--accent)"></div>
       </div>
-      <div style="background:rgba(31,138,91,.12);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:600;color:#1F8A5B">-15%</div>
+      <div style="background:rgba(24,117,72,.12);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:600;color:#187548">-15%</div>
     </div>
     <button onclick="upsellApply()" style="width:100%;font-family:'Jost';font-size:14px;font-weight:600;padding:16px;border-radius:12px;border:none;background:var(--ink);color:var(--bg);cursor:pointer;margin-bottom:10px">Agendar con 15% descuento</button>
     <button onclick="upsellClose()" style="width:100%;font-family:'Jost';font-size:13px;font-weight:400;padding:12px;border-radius:12px;border:none;background:transparent;color:var(--mute);cursor:pointer">No gracias</button>

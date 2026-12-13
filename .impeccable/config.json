@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "agendar.html"
+        ],
+        "createdAt": "2026-12-13T19:35:25.789Z",
+        "reason": "Claude: fondo #F5F2EC = tema Marfil Clínico, paleta de marca JC Medical elegida a propósito (memoria jcm_marfil_y_auditoria)"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "review.html"
+        ],
+        "createdAt": "2026-12-13T19:35:25.805Z",
+        "reason": "Claude: fondo #F5F2EC = tema Marfil Clínico, paleta de marca JC Medical elegida a propósito (memoria jcm_marfil_y_auditoria)"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "colaborar.html"
+        ],
+        "createdAt": "2026-12-13T19:35:25.819Z",
+        "reason": "Claude: fondo #F5F2EC = tema Marfil Clínico, paleta de marca JC Medical elegida a propósito (memoria jcm_marfil_y_auditoria)"
+      }
+    ]
+  }
+}

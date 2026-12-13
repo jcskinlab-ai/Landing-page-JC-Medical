@@ -7,7 +7,7 @@
 <title>Encuesta de satisfacción</title>
 <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Cormorant+Garamond:ital,wght@0,400;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root{--bg:#F5F2EC;--surface:#fff;--surface2:#FBF9F5;--ink:#1A1A14;--mute:#5C5A50;--faint:#8A8674;--line:rgba(20,20,15,.12);--accent:#54707F;--gold:#C9A227;--danger:#C0285A;--ok:#1F8A5B}
+  :root{--bg:#F5F2EC;--surface:#fff;--surface2:#FBF9F5;--ink:#1A1A14;--mute:#5C5A50;--faint:#686454;--line:rgba(20,20,15,.12);--accent:#466070;--gold:#C9A227;--danger:#C0285A;--ok:#187548}
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Jost',sans-serif;background:var(--bg);color:var(--ink);min-height:100dvh;padding:42px 22px 72px;display:flex;justify-content:center}
   .wrap{width:100%;max-width:480px}
@@ -21,7 +21,7 @@
   .nota{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:'Jost';font-size:15px;font-weight:600;cursor:pointer;user-select:none;border:1.5px solid var(--line);background:var(--surface2);color:var(--mute);transition:transform .12s,border-color .12s,background .12s,color .12s}
   .nota:hover{transform:scale(1.08)}
   .nota.on{color:#fff;border-color:transparent}
-  .notas-hint{display:flex;justify-content:space-between;font-size:10.5px;color:var(--faint);margin-top:6px;padding:0 2px}
+  .notas-hint{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint);margin-top:6px;padding:0 2px}
   input,textarea{width:100%;font-family:'Jost';font-size:16px;padding:14px 15px;border:1px solid var(--line);border-radius:11px;background:var(--surface2);color:var(--ink);outline:none}
   input:focus,textarea:focus{border-color:var(--accent);background:#fff}
   textarea{resize:vertical;min-height:96px;line-height:1.5}
@@ -31,7 +31,7 @@
   .err.show{display:block}
   .ok{text-align:center;padding:40px 10px;display:none}
   .ok.show{display:block}
-  .ok .ic{width:64px;height:64px;border-radius:50%;background:rgba(31,138,91,.12);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+  .ok .ic{width:64px;height:64px;border-radius:50%;background:rgba(24,117,72,.12);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
   .ok h2{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:26px;margin-bottom:8px}
   .ok p{font-size:14px;color:var(--mute);line-height:1.6}
 </style>
@@ -58,11 +58,11 @@
     <input type="text" id="phone" inputmode="numeric" value="+56 9 " placeholder="+56 9 1234 5678">
 
     <button class="btn" id="send">Enviar respuesta</button>
-    <p style="margin-top:14px;font-size:11.5px;color:#8A8674;line-height:1.5;text-align:center">Al enviar aceptas nuestros <a href="/terminos" target="_blank" rel="noopener" style="color:#54707F;text-decoration:underline">Términos</a> y <a href="/privacidad" target="_blank" rel="noopener" style="color:#54707F;text-decoration:underline">Política de Privacidad</a>.</p>
+    <p style="margin-top:14px;font-size:12.5px;color:#686454;line-height:1.5;text-align:center">Al enviar aceptas nuestros <a href="/terminos" target="_blank" rel="noopener" style="color:#466070;text-decoration:underline">Términos</a> y <a href="/privacidad" target="_blank" rel="noopener" style="color:#466070;text-decoration:underline">Política de Privacidad</a>.</p>
   </div>
 
   <div class="ok" id="done">
-    <div class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1F8A5B" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div>
+    <div class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#187548" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div>
     <h2>¡Gracias por tu respuesta!</h2>
     <p>Agradecemos que te hayas tomado el tiempo. Tu opinión es muy valiosa para nosotros.</p>
   </div>
@@ -84,7 +84,7 @@
   var rating = null;
   var notasWrap = document.getElementById('notas');
   var notaEls = [];
-  function colorFor(n){ return n <= 6 ? '#C0285A' : n <= 8 ? '#C9A227' : '#1F8A5B'; }
+  function colorFor(n){ return n <= 6 ? '#C0285A' : n <= 8 ? '#C9A227' : '#187548'; }
   for (var n = 0; n <= 10; n++) {
     (function(n){
       var el = document.createElement('div');
