@@ -169,7 +169,17 @@ function jcmAvisoMemoria() {
     else if (window.jcmError) window.jcmError(msg);
   } catch (e) {}
 }
+// Copia SOLO en memoria de algo que ya está en la nube (13-dic-2026): los consentimientos
+// firmados (texto legal + firmas, ~50 KB c/u) llenaban el disco del navegador — 4 de 5 MB —
+// aunque bajan completos de Firestore en cada apertura. Se leen igual (jcmStoreGet mira la
+// memoria primero) y se suelta la copia vieja del disco. NO marca _memActiva: no es una falla.
+function jcmStoreMem(k, texto) {
+  _mem[k] = texto;
+  try { localStorage.removeItem(k); } catch (e) {}
+  return true;
+}
 if (typeof window !== 'undefined') {
+  window.jcmStoreMem = jcmStoreMem;
   window.jcmStoreGet = jcmStoreGet;
   window.jcmStoreSet = jcmStoreSet;
   window.jcmStoreRemove = jcmStoreRemove;

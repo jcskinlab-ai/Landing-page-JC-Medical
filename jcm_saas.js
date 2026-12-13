@@ -124,6 +124,14 @@
   }
   // Lectura con el mismo respaldo: si una clave acabó en memoria porque el disco estaba bloqueado,
   // leerla directo de localStorage devolvería null y la sincronización creería que no existe.
+  // Lo que BAJA de la nube y es un consentimiento firmado (pcons_<pid>_<ts>) se queda solo en
+  // memoria: ya está respaldado y vuelve a bajar al abrir. Lo que firma el usuario sigue yendo a
+  // disco (DB.set → setLocalSeguro) hasta que sube; recién en la próxima apertura pasa a memoria.
+  function esConsentDoc(id) { return typeof id === 'string' && /^pcons_.+_\d{10,}$/.test(id); }
+  function guardarRemoto(docId, texto) {
+    if (esConsentDoc(docId) && typeof window.jcmStoreMem === 'function') return window.jcmStoreMem(nsKey(docId), texto);
+    return setLocalSeguro(nsKey(docId), texto);
+  }
   function getLocalSeguro(fullKey) {
     try {
       if (typeof window.jcmStoreGet === 'function') return window.jcmStoreGet(fullKey);
@@ -474,7 +482,7 @@
         try {
           var data = doc.data();
           var val = data && data.v != null ? JSON.parse(data.v) : null;
-          if (!setLocalSeguro(nsKey(doc.id), JSON.stringify(val))) return; // sin espacio: no marcar como sincronizado
+          if (!guardarRemoto(doc.id, JSON.stringify(val))) return; // sin espacio: no marcar como sincronizado
           baseSave(doc.id, val); // referencia para fusionar: esto es lo que equipo y nube comparten
         } catch (e) { noop(e); }
       }
@@ -539,7 +547,7 @@
               // Este es el camino de tiempo real: por aquí entra la cita agendada en otro equipo.
               // Si no cabe, no se anuncia el cambio: la vista seguiría mostrando lo viejo y decir
               // que cambió solo provocaría un refresco que no refleja nada.
-              if (!setLocalSeguro(nsKey(ch.doc.id), next)) return;
+              if (!guardarRemoto(ch.doc.id, next)) return;
               changed = true;
               if (ch.doc.id === 'appointments') apptChanged = true;
             }
