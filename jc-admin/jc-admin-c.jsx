@@ -2631,7 +2631,6 @@ function RecitaPlazoCard({ T }) {
 // Descuento de re-cita. Hay un descuento GENERAL (recita_desc_tipo/val) y, desplegando
 // "Descuento por procedimiento", uno propio para cada familia (recita_desc_por[fam] = {tipo,val}).
 // recitaFor() usa el del procedimiento si existe; si no, el general; si no, −$20.000 de siempre.
-// Vista previa: el desplegable por procedimiento solo se ve en la clínica propia (isMediqueAdminPreview).
 const RECITA_DESC_PROCS = [
   ["toxina", "💉 Toxina botulínica", 150000],
   ["sculptra", "🧬 Sculptra / bioestimulador", 450000],
@@ -2644,7 +2643,6 @@ function recitaDescApply(precio, tipo, n) {
 function RecitaDescCard({ T }) {
   const DB = _db();
   const cfg0 = (() => { try { return (window.DB && DB.cfg()) || {}; } catch (e) { return {}; } })();
-  const porOn = !!(window.isMediqueAdminPreview && window.isMediqueAdminPreview());
   const [tipo, setTipo] = useState(cfg0.recita_desc_tipo || "fijo");
   // Sin valor guardado, el campo queda VACÍO y muestra un ejemplo como placeholder (no un
   // valor prellenado que parezca fijo). Al escribir, es totalmente editable.
@@ -2665,7 +2663,7 @@ function RecitaDescCard({ T }) {
     RECITA_DESC_PROCS.forEach(([k]) => { const v = parseInt(por[k].val, 10); if (v > 0) cleanPor[k] = { tipo: por[k].tipo, val: v }; });
     if (!(n > 0) && !Object.keys(cleanPor).length) return;
     const patch = { recita_desc_tipo: tipo, recita_desc_val: n > 0 ? n : null };
-    if (porOn) patch.recita_desc_por = cleanPor;
+    patch.recita_desc_por = cleanPor;
     try { DB.set("config", Object.assign({}, DB.cfg(), patch)); setSaved(true); setTimeout(() => setSaved(false), 1800); window.jcmToast && window.jcmToast("Descuento de re-cita guardado.", "ok"); } catch (e) {}
   }
   const preview = (() => {
@@ -2685,18 +2683,16 @@ function RecitaDescCard({ T }) {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T.accent} strokeWidth="1.6"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
         Campaña re-cita · Descuento preferente
       </div>
-      <div style={{ fontFamily: T.sans, fontSize: 11.5, color: T.textMute, marginBottom: 14, lineHeight: 1.5 }}>Define cuánto se descuenta al precio del procedimiento en el mensaje de WhatsApp de re-cita. Puedes usar un monto fijo (ej. $20.000 menos) o un porcentaje.{porOn ? " Despliega «Descuento por procedimiento» para dejarle a cada uno su propio descuento; los que dejes vacíos usan el general." : ""}</div>
-      {porOn && <div style={{ fontFamily: T.sans, fontSize: 10.5, letterSpacing: ".14em", textTransform: "uppercase", color: T.textFaint, marginBottom: 7 }}>Descuento general</div>}
+      <div style={{ fontFamily: T.sans, fontSize: 11.5, color: T.textMute, marginBottom: 14, lineHeight: 1.5 }}>Define cuánto se descuenta al precio del procedimiento en el mensaje de WhatsApp de re-cita. Puedes usar un monto fijo (ej. $20.000 menos) o un porcentaje. Despliega «Descuento por procedimiento» para dejarle a cada uno su propio descuento; los que dejes vacíos usan el general.</div>
+      <div style={{ fontFamily: T.sans, fontSize: 10.5, letterSpacing: ".14em", textTransform: "uppercase", color: T.textFaint, marginBottom: 7 }}>Descuento general</div>
       <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>{seg(tipo, setTipo)}</div>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <div style={{ position: "relative", flex: 1 }}>
           <input value={val} onChange={e => setVal(e.target.value.replace(/\D/g, ""))} placeholder={tipo === "pct" ? "Ej. 10" : "Ej. 20000"} style={inp} />
           <span style={{ position: "absolute", right: 11, top: "50%", transform: "translateY(-50%)", fontFamily: T.sans, fontSize: 12, color: T.textFaint, pointerEvents: "none" }}>{tipo === "pct" ? "%" : "CLP"}</span>
         </div>
-        {!porOn && <button onClick={save} style={{ flexShrink: 0, padding: "9px 18px", borderRadius: 8, border: "none", background: T.accent, color: T.onAccent, fontFamily: T.sans, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{saved ? "✓ Guardado" : "Guardar"}</button>}
       </div>
       {preview && <div style={{ fontFamily: T.sans, fontSize: 11, color: T.textMute, marginTop: 8, fontStyle: "italic" }}>{preview}</div>}
-      {porOn && <>
         <button onClick={() => setOpenPor(o => !o)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, marginTop: 14, padding: "11px 13px", borderRadius: 10, border: "1px solid " + (openPor ? T.accent + "66" : T.line), background: openPor ? T.accent + "0d" : T.bg, cursor: "pointer", textAlign: "left" }}>
           <span style={{ flex: 1, fontFamily: T.sans, fontSize: 12.5, fontWeight: 600, color: T.text }}>Descuento por procedimiento</span>
           <span style={{ fontFamily: T.sans, fontSize: 11, color: nPor ? T.accent : T.textFaint }}>{nPor ? nPor + (nPor === 1 ? " personalizado" : " personalizados") : "Todos usan el general"}</span>
@@ -2727,7 +2723,6 @@ function RecitaDescCard({ T }) {
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
           <button onClick={save} style={{ padding: "9px 18px", borderRadius: 8, border: "none", background: T.accent, color: T.onAccent, fontFamily: T.sans, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{saved ? "✓ Guardado" : "Guardar"}</button>
         </div>
-      </>}
     </div>
   );
 }
