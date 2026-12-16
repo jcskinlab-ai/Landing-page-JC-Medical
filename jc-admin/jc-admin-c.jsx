@@ -142,10 +142,14 @@ function saveCustomServices(v) { try { if (window.DB) DB.set("services_custom", 
 function clinicServiceList() {
   const D = window.JCDATA || {};
   const out = [];
+  // Los cambios hechos en Clínica → Tratamientos (nombre/precio/duración de un servicio del
+  // catálogo base) se guardan en 'services_over'. Antes esta lista los ignoraba: la re-cita y
+  // Nueva sesión seguían mostrando el precio original aunque la clínica lo hubiera cambiado.
+  let over = {}; try { over = (window.DB && DB.get("services_over")) || {}; } catch (e) {}
   try {
     (D.catalog || []).filter(s => s.sec !== "Promociones").forEach(sec => {
       (sec.groups || []).forEach(g => {
-        (g.items || []).forEach(it => out.push({ name: it.n, cat: SVC_CAT_LABEL[g.cat] || g.cat, price: it.price || 0, dur: it.dur || 60 }));
+        (g.items || []).forEach(it => { const o = over[it.n] || {}; out.push({ name: o.name || it.n, cat: SVC_CAT_LABEL[g.cat] || g.cat, price: (+o.price > 0 ? +o.price : it.price) || 0, dur: (+o.dur > 0 ? +o.dur : it.dur) || 60 }); });
       });
     });
   } catch (e) {}
