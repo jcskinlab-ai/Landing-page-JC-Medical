@@ -99,7 +99,7 @@ function esControlPostProcM(proc, pat) {
 // el texto predeterminado (jcm_shared.js — la MISMA plantilla que usa el portal de escritorio).
 // esControl (opcional): si es true, agrega la política de reagendamiento pagado del control post-procedimiento.
 // Primer nombre (token {primernombre} de las plantillas): más personal que el nombre completo.
-function jcmFirstNameM(name) { return (""+(name||"")).trim().split(/\s+/)[0] || ""; }
+function jcmFirstNameM(name) { const w = (""+(name||"")).trim().split(/\s+/); if (/^(ma\.?|mª|m\.)$/i.test(w[0] || "") && w[1]) return "María " + w[1].charAt(0).toUpperCase() + w[1].slice(1); return w[0] || ""; }
 function jcmCitaConfirmMsgM(name, iso, time, proc, prof, clinNombre, clinDir, esControl) {
   const d = new Date(iso+"T12:00:00");
   const wd = WDS[d.getDay()], dd = d.getDate(), mm = MESES[d.getMonth()];

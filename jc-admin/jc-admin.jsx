@@ -414,7 +414,12 @@ window.esControlPostProc = esControlPostProc;
 // Usa la plantilla propia de la clínica (DB.cfg().msg_tpl_confirm, editable en el panel móvil,
 // Reportes → Plantillas de mensajes) si existe; si no, el texto predeterminado (jcm_shared.js).
 // Primer nombre (token {primernombre} de las plantillas): más personal que el nombre completo.
-function jcmFirstName(name) { return ("" + (name || "")).trim().split(/\s+/)[0] || ""; }
+function jcmFirstName(name) {
+  // "Ma Teresa" / "Ma. José" / "Mª Paz" es la abreviatura de María: saludar "Hola Ma," queda mal.
+  const w = ("" + (name || "")).trim().split(/\s+/);
+  if (/^(ma\.?|mª|m\.)$/i.test(w[0] || "") && w[1]) return "María " + w[1].charAt(0).toUpperCase() + w[1].slice(1);
+  return w[0] || "";
+}
 window.jcmFirstName = jcmFirstName;
 function jcmCitaConfirmMsg(name, wk, time, proc, prof, esControl) {
   var addr = clinicAddr(), maps = clinicMapsLink();

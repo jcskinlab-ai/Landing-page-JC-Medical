@@ -90,7 +90,9 @@ function esControlPostProcM(proc, pat) {
   return hist.some((h) => h && h.proc && !/evaluaci/i.test(h.proc));
 }
 function jcmFirstNameM(name) {
-  return ("" + (name || "")).trim().split(/\s+/)[0] || "";
+  const w = ("" + (name || "")).trim().split(/\s+/);
+  if (/^(ma\.?|mª|m\.)$/i.test(w[0] || "") && w[1]) return "Mar\xEDa " + w[1].charAt(0).toUpperCase() + w[1].slice(1);
+  return w[0] || "";
 }
 function jcmCitaConfirmMsgM(name, iso, time, proc, prof, clinNombre, clinDir, esControl) {
   const d = /* @__PURE__ */ new Date(iso + "T12:00:00");

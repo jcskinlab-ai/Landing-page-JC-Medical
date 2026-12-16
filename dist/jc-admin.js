@@ -450,7 +450,9 @@ function esControlPostProc(proc, pat) {
 }
 window.esControlPostProc = esControlPostProc;
 function jcmFirstName(name) {
-  return ("" + (name || "")).trim().split(/\s+/)[0] || "";
+  const w = ("" + (name || "")).trim().split(/\s+/);
+  if (/^(ma\.?|mª|m\.)$/i.test(w[0] || "") && w[1]) return "Mar\xEDa " + w[1].charAt(0).toUpperCase() + w[1].slice(1);
+  return w[0] || "";
 }
 window.jcmFirstName = jcmFirstName;
 function jcmCitaConfirmMsg(name, wk, time, proc, prof, esControl) {
