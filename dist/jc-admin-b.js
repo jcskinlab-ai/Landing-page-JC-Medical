@@ -474,7 +474,7 @@ function recitaFor(p) {
   ].filter(Boolean).sort((a, b) => b.ts - a.ts);
   let pick = cand.length ? cand[0].fam : toxRe.test(tag) ? "toxina" : scuRe.test(tag) ? "sculptra" : ahRe.test(tag) ? "rino" : null;
   if (!pick) return null;
-  let umbral, motivo, msg, precio, fam, refTs;
+  let umbral, motivo, msg, precio, fam, refTs, descKey = null;
   const _rc = (() => {
     try {
       return window.DB && DB.cfg() || {};
@@ -489,7 +489,10 @@ function recitaFor(p) {
   if (pick === "toxina") {
     fam = "toxina";
     umbral = _rcMeses("recita_meses_toxina", 3);
-    precio = jcmProcPrice(lastTox && (lastTox.proc || lastTox.title) || tag) || 15e4;
+    const toxTag = /brux|hiperhid|gingival|nefertiti|empedrado/i.test(tag) ? tag : /\bbff\b|full\s*face/i.test(tag) ? "botox full face" : "botox 3 zonas";
+    const toxSrc = lastTox && (lastTox.proc || lastTox.title) || toxTag;
+    precio = jcmProcPrice(toxSrc) || 15e4;
+    if (/\bbff\b|full\s*face|8\s*zonas/i.test(toxSrc)) descKey = "toxina_ff";
     motivo = "Toxina \xB7 refuerzo a " + umbral + " meses";
     msg = "te contactamos para ver si deseas renovar tu toxina botul\xEDnica para mantener tu resultado natural";
     refTs = lastTox ? _recitaTs(lastTox.date || lastTox.fecha) : _recitaTs(p.lastVisit);
@@ -520,7 +523,8 @@ function recitaFor(p) {
       return {};
     }
   })();
-  const descPor = descCfg.recita_desc_por && descCfg.recita_desc_por[fam] || null;
+  const _dp = descCfg.recita_desc_por || {};
+  const descPor = (descKey && _dp[descKey] && _dp[descKey].val ? _dp[descKey] : _dp[fam]) || null;
   const dTipo = descPor && descPor.val ? descPor.tipo : descCfg.recita_desc_tipo;
   const dVal = descPor && descPor.val ? Number(descPor.val) : Number(descCfg.recita_desc_val);
   const desc = dVal ? dTipo === "pct" ? Math.max(0, Math.round(precio * (1 - dVal / 100) / 1e3) * 1e3) : Math.max(0, precio - dVal) : precio > 2e4 ? precio - 2e4 : precio;

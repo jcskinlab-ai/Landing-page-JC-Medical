@@ -2632,7 +2632,8 @@ function RecitaPlazoCard({ T }) {
 // "Descuento por procedimiento", uno propio para cada familia (recita_desc_por[fam] = {tipo,val}).
 // recitaFor() usa el del procedimiento si existe; si no, el general; si no, −$20.000 de siempre.
 const RECITA_DESC_PROCS = [
-  ["toxina", "💉 Toxina botulínica", 150000],
+  ["toxina", "💉 Toxina botulínica · 3 zonas y otras", 170000],
+  ["toxina_ff", "💉 Botox Full Face (8 zonas)", 350000],
   ["sculptra", "🧬 Sculptra / bioestimulador", 450000],
   ["rino", "👃 Rinomodelación / relleno", 300000]
 ];

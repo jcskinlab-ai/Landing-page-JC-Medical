@@ -425,14 +425,22 @@ function recitaFor(p) {
   let pick = cand.length ? cand[0].fam
     : (toxRe.test(tag) ? "toxina" : scuRe.test(tag) ? "sculptra" : ahRe.test(tag) ? "rino" : null);
   if (!pick) return null;
-  let umbral, motivo, msg, precio, fam, refTs;
+  let umbral, motivo, msg, precio, fam, refTs, descKey = null;
   // Plazos de re-cita configurables por la clínica (Configuración → Plantillas → "Plazos de re-cita").
   // Si no se configuran, caen a los valores por defecto (toxina 3 · Sculptra 2 · rino 10 meses).
   const _rc = (() => { try { return (window.DB && DB.cfg()) || {}; } catch (e) { return {}; } })();
   const _rcMeses = (k, def) => { const n = parseFloat(_rc[k]); return (isFinite(n) && n > 0) ? n : def; };
   if (pick === "toxina") {
     fam = "toxina"; umbral = _rcMeses("recita_meses_toxina", 3);
-    precio = jcmProcPrice((lastTox && (lastTox.proc || lastTox.title)) || tag) || 150000; // valor actual del procedimiento
+    // Sin sesión registrada, el precio sale de la ETIQUETA. Si la etiqueta mezcla procedimientos
+    // ("Rino + Botox"), buscarla tal cual devolvía el precio del otro (rino). Se busca el Botox:
+    // Full Face si dice BFF/full face, si no Botox 3 zonas; las indicaciones especiales van tal cual.
+    const toxTag = /brux|hiperhid|gingival|nefertiti|empedrado/i.test(tag) ? tag
+      : (/\bbff\b|full\s*face/i.test(tag) ? "botox full face" : "botox 3 zonas");
+    const toxSrc = (lastTox && (lastTox.proc || lastTox.title)) || toxTag;
+    precio = jcmProcPrice(toxSrc) || 150000; // valor actual del procedimiento
+    // Botox Full Face tiene su propio descuento de re-cita (recita_desc_por.toxina_ff).
+    if (/\bbff\b|full\s*face|8\s*zonas/i.test(toxSrc)) descKey = "toxina_ff";
     motivo = "Toxina · refuerzo a " + umbral + " meses";
     msg = "te contactamos para ver si deseas renovar tu toxina botulínica para mantener tu resultado natural";
     refTs = lastTox ? _recitaTs(lastTox.date || lastTox.fecha) : _recitaTs(p.lastVisit);
@@ -461,7 +469,8 @@ function recitaFor(p) {
   // de siempre (−$20.000 fijo) para no cambiarle el mensaje a nadie que no haya tocado nada.
   // Si la clínica le dejó a ESTE procedimiento un descuento propio (recita_desc_por[fam]), manda ese.
   const descCfg = (() => { try { return (window.DB && DB.cfg()) || {}; } catch (e) { return {}; } })();
-  const descPor = (descCfg.recita_desc_por && descCfg.recita_desc_por[fam]) || null;
+  const _dp = descCfg.recita_desc_por || {};
+  const descPor = (descKey && _dp[descKey] && _dp[descKey].val ? _dp[descKey] : _dp[fam]) || null;
   const dTipo = (descPor && descPor.val) ? descPor.tipo : descCfg.recita_desc_tipo;
   const dVal = (descPor && descPor.val) ? Number(descPor.val) : Number(descCfg.recita_desc_val);
   const desc = dVal
