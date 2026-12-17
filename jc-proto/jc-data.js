@@ -11,7 +11,7 @@
       price: 150000, priceLabel: "desde $150.000",
       img: "assets/ad-botox-soft.png",
       photo: "assets/cat/page3.jpg",
-      zone: "Frente y entrecejo", chip: "Suavizado",
+      zone: "Frente, entrecejo y patas de gallo", chip: "Suavizado",
       desc: "Suaviza arrugas dinámicas y previene su profundización, conservando una expresión que sigue siendo tuya. Dosificación precisa por zona, nunca por plantilla.",
       facts: [["Sutil", "Movimiento natural"], ["3–7 días", "Inicio del efecto"], ["3–6 meses", "Duración"]]
     },
@@ -30,7 +30,7 @@
       id: "rino",
       name: "Rinomodelación",
       sub: "Sin cirugía",
-      price: 200000, priceLabel: "$200.000",
+      price: 180000, priceLabel: "$180.000",
       img: "assets/ad-rino-soft.png",
       photo: "assets/cat/page9.jpg",
       zone: "Dorso y punta nasal", chip: "Definido",
@@ -59,7 +59,7 @@
         { n: "Sculptra de cuello", t: "Cuello", d: "~24 meses", price: 500000, opts: [["1 sesión", 500000], ["Pack 3 sesiones", 1450000]], x: "Mejora firmeza, textura y calidad de la piel del cuello." }
       ]},
       { cat: "Armonización facial", items: [
-        { n: "Rinomodelación", t: "Juvéderm · Ácido hialurónico", d: "10–12 meses", price: 200000, x: "Equilibra el perfil sin cirugía: define el dorso o eleva la punta de la nariz. Utilizamos Juvéderm, marca premium de ácido hialurónico, una de las mejores del mercado." },
+        { n: "Rinomodelación", t: "Juvéderm · Ácido hialurónico", d: "10–12 meses", price: 180000, x: "Equilibra el perfil sin cirugía: define el dorso o eleva la punta de la nariz. Utilizamos Juvéderm, marca premium de ácido hialurónico, una de las mejores del mercado." },
         { n: "Proyección de mentón", t: "Juvéderm · Ácido hialurónico", d: "10–12 meses", price: 180000, x: "Perfil más armonioso y simétrico aportando proyección al mentón. Realizado con Juvéderm, marca premium de ácido hialurónico." },
         { n: "Definición de arco mandibular", t: "Juvéderm · Ácido hialurónico", d: "10–12 meses", price: 200000, opts: [["1 jeringa · $200.000", 200000], ["2 jeringas · $340.000", 340000]], x: "Define el borde mandibular y la barbilla para un rostro más estructurado. Con Juvéderm, ácido hialurónico de marca premium." },
         { n: "Realce de pómulos", t: "Juvéderm · Ácido hialurónico", d: "10–12 meses", price: 180000, x: "Eleva los tejidos, angula el rostro y atenúa los surcos nasogenianos. Con Juvéderm, marca premium de ácido hialurónico." },
@@ -95,8 +95,8 @@
     { id: "botox1", t: "Toxina botulínica", img: "assets/ba-botox-1.png", note: "Frente y entrecejo · control a los 14 días", proc: "Toxina botulínica", price: 150000 },
     { id: "botox2", t: "Toxina botulínica", img: "assets/ba-botox-2.png", note: "Líneas de expresión · resultado natural", proc: "Toxina botulínica", price: 150000 },
     { id: "botox3", t: "Toxina botulínica", img: "assets/ba-botox-3.png", note: "Entrecejo · suavizado del ceño", proc: "Toxina botulínica", price: 150000 },
-    { id: "rino1", t: "Rinomodelación", img: "assets/ba-rino-1.png", note: "Dorso y punta · resultado inmediato", proc: "Rinomodelación", price: 200000 },
-    { id: "rino2", t: "Rinomodelación", img: "assets/ba-rino-2.png", note: "Perfil armónico · sin cirugía", proc: "Rinomodelación", price: 200000 },
+    { id: "rino1", t: "Rinomodelación", img: "assets/ba-rino-1.png", note: "Dorso y punta · resultado inmediato", proc: "Rinomodelación", price: 180000 },
+    { id: "rino2", t: "Rinomodelación", img: "assets/ba-rino-2.png", note: "Perfil armónico · sin cirugía", proc: "Rinomodelación", price: 180000 },
     { id: "sculptra", t: "Sculptra", img: "assets/ad-sculptra-soft.png", note: "Tercio medio · resultado progresivo", proc: "Sculptra", price: 450000 }
   ];
 
@@ -277,7 +277,9 @@
       mapsQuery: "1 Poniente 1258, Talca, Maule, Chile",
       mapsEmbed: "https://www.google.com/maps?q=" + encodeURIComponent("1 Poniente 1258, Talca, Chile") + "&output=embed",
       mapsLink: "https://maps.google.com/?q=" + encodeURIComponent("1 Poniente 1258, Talca, Chile"),
-      hours: [["Lun – Vie", "10:30 – 19:00"], ["Sábado", "10:30 – 14:30"], ["Domingo", "Cerrado"]]
+      hours: [["Lun – Vie", "10:30 – 19:00"], ["Sábado", "10:30 – 14:30"], ["Domingo", "Cerrado"]],
+      // Nota real de Google: COMPLETAR con la ficha de Google Maps. Mientras rating sea null, la línea no se muestra.
+      google: { rating: null, count: null, url: "https://maps.google.com/?q=" + encodeURIComponent("JC Medical 1 Poniente 1258, Talca") }
     },
     // ⚠️ DATOS DE TRANSFERENCIA — EDITA estos valores con tu cuenta real.
     // El pago con tarjeta está bloqueado por ahora (cardEnabled: false).

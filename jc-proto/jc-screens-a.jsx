@@ -112,6 +112,29 @@ function HomeScreen({ T, D, go, openBooking, tone }) {
   const nProcs = totalProcs(D);
   const [prodSheet, setProdSheet] = useState(null);
   const [baLight, setBaLight] = useState(null); // lightbox de caso real (foto completa al click)
+  // Bloque «¿puedo pronto?»: primera hora libre REAL de D.schedule (perfil público). Sin datos, no se muestra nada.
+  const pickNext = () => {
+    try {
+      for (const d of (D.schedule || [])) {
+        const s = (d.slots || []).find(x => !x.taken);
+        if (s) {
+          const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+          const diff = Math.round((new Date(d.date + "T00:00:00") - t0) / 86400000);
+          const label = diff === 0 ? "Hoy" : diff === 1 ? "Mañana" : (d.wd + " " + d.dd + " de " + d.mm).toLowerCase().replace(/^./, c => c.toUpperCase());
+          return { label, time: s.time };
+        }
+      }
+    } catch (e) {}
+    return null;
+  };
+  const [nextFree, setNextFree] = useState(pickNext);
+  useEffect(() => {
+    const upd = () => setTimeout(() => setNextFree(pickNext()), 0);
+    window.addEventListener("jcsaas:public", upd);
+    window.addEventListener("jcsaas:data", upd);
+    return () => { window.removeEventListener("jcsaas:public", upd); window.removeEventListener("jcsaas:data", upd); };
+  }, []);
+  const g = (D.contact && D.contact.google) || {};
   const lead = tone === "clinico"
     ? "Rejuvenecimiento y armonización facial con criterio clínico. Resultados sutiles que se notan, pero no se delatan."
     : "Vuelve a verte como te sientes: descansada, fresca y natural. Sin exageraciones, con la seguridad de un enfermero especialista que cuida cada detalle.";
@@ -146,6 +169,19 @@ function HomeScreen({ T, D, go, openBooking, tone }) {
         </div>
       </div>
 
+      {/* Disponibilidad real (bloque 3 de una web que vende) */}
+      {nextFree && (
+        <div style={{ padding: "22px 20px 0" }}>
+          <button onClick={() => openBooking(null)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "14px 16px", background: T.surface, border: "1px solid " + T.line, borderRadius: 12, cursor: "pointer", textAlign: "left" }}>
+            <span>
+              <span style={{ display: "block", fontFamily: T.sans, fontSize: 10, letterSpacing: ".14em", textTransform: "uppercase", color: T.textMute }}>Próxima hora disponible</span>
+              <span style={{ display: "block", fontFamily: T.sans, fontSize: 14, fontWeight: 500, color: T.text, marginTop: 3 }}>{nextFree.label + " · " + nextFree.time}</span>
+            </span>
+            <span style={{ fontFamily: T.sans, fontSize: 12.5, fontWeight: 500, color: T.accent, whiteSpace: "nowrap" }}>Reservar →</span>
+          </button>
+        </div>
+      )}
+
       {/* Tratamientos destacados (encabezado estilo imagen 2) */}
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, padding: "26px 20px 6px" }}>
         <h2 style={{ fontFamily: T.serif, fontWeight: 400, fontSize: 30, lineHeight: 1.05, letterSpacing: "-.01em", color: T.text }}>Tratamientos destacados</h2>
@@ -165,6 +201,11 @@ function HomeScreen({ T, D, go, openBooking, tone }) {
         <h2 style={{ fontFamily: T.serif, fontWeight: 300, fontSize: 32, letterSpacing: "-.02em", color: T.text }}>
           Casos reales, <em style={{ fontFamily: T.ital, fontStyle: "italic", color: T.accent }}>sin retoque.</em>
         </h2>
+        {g.rating && g.count ? (
+          <a href={g.url} target="_blank" rel="noopener" style={{ display: "inline-block", marginTop: 8, fontFamily: T.sans, fontSize: 12.5, color: T.textMute, textDecoration: "none" }}>
+            <span style={{ color: T.text, fontWeight: 500 }}>{"★ " + String(g.rating).replace(".", ",")}</span>{" · " + g.count + " reseñas en Google ↗"}
+          </a>
+        ) : null}
       </div>
       <div style={{ display: "flex", gap: 8, padding: "0 20px", overflowX: "auto", scrollSnapType: "x mandatory" }}>
         {D.beforeAfter.map(b => (
@@ -213,6 +254,28 @@ function HomeScreen({ T, D, go, openBooking, tone }) {
         </div>
         <div style={{ textAlign: "center", padding: "10px 0 0", fontFamily: T.sans, fontSize: 10, color: T.textFaint, letterSpacing: ".04em" }}>Desliza para ver todos los insumos</div>
       </div>
+
+      {/* Proceso en 3 pasos (bloque 6: ¿qué pasa si reservo?) */}
+      <Reveal style={{ margin: "48px 20px 0" }}>
+        <h2 style={{ fontFamily: T.serif, fontWeight: 300, fontSize: 28, letterSpacing: "-.015em", color: T.text }}>
+          Cómo <em style={{ fontFamily: T.ital, fontStyle: "italic", color: T.accent }}>funciona.</em>
+        </h2>
+        <ol style={{ listStyle: "none", padding: 0, margin: "16px 0 0", display: "flex", flexDirection: "column", gap: 14 }}>
+          {[
+            ["Reservas en línea", "Eliges la hora y dejas un abono de $15.000, que se descuenta del tratamiento."],
+            ["Evaluación previa", "Conversamos lo que quieres mejorar, examino tu rostro y te propongo un plan con su precio."],
+            ["Tratamiento", "Si estás de acuerdo, lo realizamos y te indico los cuidados y el control."]
+          ].map((st, i) => (
+            <li key={i} style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
+              <span style={{ flexShrink: 0, width: 28, height: 28, borderRadius: "50%", border: "1px solid " + T.line, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: T.serif, fontSize: 14, color: T.accent }}>{i + 1}</span>
+              <span>
+                <span style={{ display: "block", fontFamily: T.sans, fontSize: 14, fontWeight: 500, color: T.text }}>{st[0]}</span>
+                <span style={{ display: "block", fontFamily: T.sans, fontSize: 12.5, fontWeight: 300, color: T.textMute, marginTop: 3, lineHeight: 1.6 }}>{st[1]}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </Reveal>
 
       {/* Contacto CTA · "Tu evaluación comienza aquí" */}
       <Reveal style={{ margin: "48px 20px 0", padding: "40px 26px", background: T.surface, border: "1px solid " + T.line, borderRadius: 14, textAlign: "center", boxShadow: "0 18px 44px -26px rgba(40,38,30,.4)" }}>
