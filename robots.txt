@@ -6,3 +6,4 @@ Disallow: /JC_Admin_legacy.html
 Disallow: /JC_App_legacy.html
 
 Sitemap: https://medique.cl/sitemap.xml
+Sitemap: https://www.jcmedical.cl/sitemap-jcmedical.xml

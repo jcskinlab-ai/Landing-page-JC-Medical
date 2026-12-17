@@ -667,6 +667,19 @@ function FichaScreen({ T, D, proc, go, openBooking }) {
   const resultBA = D.beforeAfter.find(b => b.t === rf) || D.beforeAfter.find(b => ((b.proc || "") + " " + (b.t || "")).toLowerCase().indexOf((data.name || "").toLowerCase().split(" ")[0]) >= 0);
   const hasResults = !!resultBA;
   const photo = (resultBA && resultBA.img) || (featured && featured.photo) || (featured && featured.img) || proc.img || null;
+  // Botox: la pestaña muestra la página pública /botox-talca (título y dirección), y al salir vuelve a /app.
+  const isBotox = /botox|toxina/i.test((data.name || "") + " " + (proc.id || ""));
+  React.useEffect(() => {
+    if (!isBotox || !window.history || !window.history.replaceState) return;
+    const prevUrl = window.location.pathname + window.location.search + window.location.hash;
+    const prevTitle = document.title;
+    try { window.history.replaceState(window.history.state, "", "/botox-talca"); } catch (e) {}
+    document.title = "Botox en Talca desde $150.000 · Toxina botulínica | JC Medical";
+    return () => {
+      try { window.history.replaceState(window.history.state, "", prevUrl); } catch (e) {}
+      document.title = prevTitle;
+    };
+  }, [isBotox]);
   return (
     <div>
       <div style={{ padding: "18px 20px 0" }}>
@@ -701,6 +714,12 @@ function FichaScreen({ T, D, proc, go, openBooking }) {
           <div style={{ marginTop: 22, paddingTop: 18, borderTop: "1px solid " + T.line, fontFamily: T.sans, fontSize: 12, color: T.textMute }}>
             Duración estimada · <span style={{ color: T.text }}>{data.dur}</span>
           </div>
+        )}
+        {isBotox && (
+          <a href="/botox-talca" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 22, padding: "14px 16px", borderRadius: 12, border: "1px solid " + T.line, background: T.surface, color: T.text, textDecoration: "none", fontFamily: T.sans, fontSize: 14 }}>
+            <span>Guía completa: precios, preguntas y cuidados del botox en Talca</span>
+            <span style={{ color: T.accent, marginLeft: 10 }}>→</span>
+          </a>
         )}
         <p style={{ fontFamily: T.sans, fontSize: 11, color: T.textFaint, marginTop: 22, lineHeight: 1.6 }}>Caso real publicado con consentimiento. Los resultados varían según cada paciente y su evaluación clínica.</p>
       </div>
