@@ -579,7 +579,22 @@ function PacientesView({ T, patients, appts, onOpen, updatePatient, addPatient }
   const _hoyISO = (() => { const d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); })();
   const yaAgendado = p => (ax || []).some(a =>
     jcmApptDePaciente(a, p) && a.status !== "anulada" && a.status !== "cancelada" && (a.fecha || "") >= _hoyISO);
-  const recitasDue = recitas.filter(x => x.r.vence && !yaAgendado(x.p));
+  // Atención reciente SEGÚN LA AGENDA, aunque no esté en el historial de la ficha: si el paciente ya
+  // fue atendido DENTRO de su propia ventana de re-cita (p. ej. toxina hace menos de 3 meses), su
+  // ciclo se reinició y todavía no corresponde volver a contactarlo. recitaFor calcula el plazo solo
+  // con p.history; cuando la atención reciente quedó únicamente en la AGENDA, el plazo se veía vencido
+  // igual y el paciente aparecía en la campaña aunque se hubiera atendido hace poco. Esto lo evita.
+  const atendidoReciente = (p, r) => {
+    try {
+      const umbralMs = (r && r.due && r.refTs) ? (r.due.getTime() - r.refTs) : 0;
+      if (umbralMs <= 0) return false;
+      const desdeISO = new Date(Date.now() - umbralMs).toISOString().slice(0, 10);
+      return (ax || []).some(a =>
+        jcmApptDePaciente(a, p) && a.status !== "anulada" && a.status !== "cancelada" &&
+        (a.fecha || "") > desdeISO && (a.fecha || "") <= _hoyISO);
+    } catch (e) { return false; }
+  };
+  const recitasDue = recitas.filter(x => x.r.vence && !yaAgendado(x.p) && !atendidoReciente(x.p, x.r));
   // "Para contactar hoy" = vencidos que AÚN no se han enviado. Al tocar WhatsApp se marca como
   // enviado (recitaSent) y la fila desaparece de la lista.
   const recitasPend = recitasDue.filter(({ p, r }) => !recitaYaEnviado(p, r));

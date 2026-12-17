@@ -636,7 +636,17 @@ function PacientesView({ T, patients, appts, onOpen, updatePatient, addPatient }
     return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
   })();
   const yaAgendado = (p) => (ax || []).some((a) => jcmApptDePaciente(a, p) && a.status !== "anulada" && a.status !== "cancelada" && (a.fecha || "") >= _hoyISO);
-  const recitasDue = recitas.filter((x) => x.r.vence && !yaAgendado(x.p));
+  const atendidoReciente = (p, r) => {
+    try {
+      const umbralMs = r && r.due && r.refTs ? r.due.getTime() - r.refTs : 0;
+      if (umbralMs <= 0) return false;
+      const desdeISO = new Date(Date.now() - umbralMs).toISOString().slice(0, 10);
+      return (ax || []).some((a) => jcmApptDePaciente(a, p) && a.status !== "anulada" && a.status !== "cancelada" && (a.fecha || "") > desdeISO && (a.fecha || "") <= _hoyISO);
+    } catch (e) {
+      return false;
+    }
+  };
+  const recitasDue = recitas.filter((x) => x.r.vence && !yaAgendado(x.p) && !atendidoReciente(x.p, x.r));
   const recitasPend = recitasDue.filter(({ p, r }) => !recitaYaEnviado(p, r));
   const recitasHechas = recitasDue.filter(({ p, r }) => recitaYaEnviado(p, r));
   const waLink = (p, r) => recitaWa(p, r);
