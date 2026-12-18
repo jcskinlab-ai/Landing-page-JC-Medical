@@ -433,7 +433,7 @@ function _recitaTs(s) {
 var JCM_PROC_ABBR = [
   { re: /b3z\s*\+\s*lifting/i, price: 17e4 },
   { re: /\bbff\b|full\s*face/i, price: 35e4 },
-  { re: /\bb3z\b|botox\s*3/i, price: 15e4 },
+  { re: /\bb3z\b|botox\s*3/i, price: 17e4 },
   { re: /sculptra|bioestim|col[aá]g/i, price: 45e4 },
   { re: /\brino\b|rinomodel/i, price: 2e5 },
   { re: /lipol[ií]tic|quemador/i, price: 3e5 },
@@ -491,7 +491,7 @@ function recitaFor(p) {
     umbral = _rcMeses("recita_meses_toxina", 3);
     const toxTag = /brux|hiperhid|gingival|nefertiti|empedrado/i.test(tag) ? tag : /\bbff\b|full\s*face/i.test(tag) ? "botox full face" : "botox 3 zonas";
     const toxSrc = lastTox && (lastTox.proc || lastTox.title) || toxTag;
-    precio = jcmProcPrice(toxSrc) || 15e4;
+    precio = jcmProcPrice(toxSrc) || 17e4;
     if (/\bbff\b|full\s*face|8\s*zonas/i.test(toxSrc)) descKey = "toxina_ff";
     motivo = "Toxina \xB7 refuerzo a " + umbral + " meses";
     msg = "te contactamos para ver si deseas renovar tu toxina botul\xEDnica para mantener tu resultado natural";

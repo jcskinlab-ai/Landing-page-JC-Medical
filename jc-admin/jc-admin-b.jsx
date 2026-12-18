@@ -389,7 +389,7 @@ function _recitaTs(s) {
 var JCM_PROC_ABBR = [
   { re: /b3z\s*\+\s*lifting/i, price: 170000 },
   { re: /\bbff\b|full\s*face/i, price: 350000 },
-  { re: /\bb3z\b|botox\s*3/i, price: 150000 },
+  { re: /\bb3z\b|botox\s*3/i, price: 170000 },
   { re: /sculptra|bioestim|col[aá]g/i, price: 450000 },
   { re: /\brino\b|rinomodel/i, price: 200000 },
   { re: /lipol[ií]tic|quemador/i, price: 300000 },
@@ -438,7 +438,7 @@ function recitaFor(p) {
     const toxTag = /brux|hiperhid|gingival|nefertiti|empedrado/i.test(tag) ? tag
       : (/\bbff\b|full\s*face/i.test(tag) ? "botox full face" : "botox 3 zonas");
     const toxSrc = (lastTox && (lastTox.proc || lastTox.title)) || toxTag;
-    precio = jcmProcPrice(toxSrc) || 150000; // valor actual del procedimiento
+    precio = jcmProcPrice(toxSrc) || 170000; // valor actual del procedimiento
     // Botox Full Face tiene su propio descuento de re-cita (recita_desc_por.toxina_ff).
     if (/\bbff\b|full\s*face|8\s*zonas/i.test(toxSrc)) descKey = "toxina_ff";
     motivo = "Toxina · refuerzo a " + umbral + " meses";
